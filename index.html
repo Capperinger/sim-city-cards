@@ -106,12 +106,22 @@ nav button[aria-current=page]:not(.card):not(.wrap){background:#ffffff14;color:v
 button:not(.card):not(.wrap),select,input{border-radius:6px}
 .wrap:after{font-size:84px}.wrap p{order:2}
 #logout:not(.card):not(.wrap){display:block;margin:8px 8px 0 auto;min-height:32px;padding:2px 10px;font-size:13px}
+nav,nav:is(nav){grid-template-columns:repeat(5,1fr)!important;background:var(--card);border-top:1px solid #0b1f4d33;border-radius:22px 22px 0 0;box-shadow:0 -4px 16px #0002}
+nav button:not(.card):not(.wrap){color:var(--ink);font-size:13px;border:0;background:none;min-height:60px}
+nav button:before{content:none;display:block;font-size:22px;line-height:1.2}
+nav [data-tab=home]:before{content:'🏠'!important}nav [data-tab=binder]:before{content:'🃏'!important}nav [data-tab=team]:before{content:'👥'!important}nav [data-tab=battle]:before{content:'⚔️'!important}nav [data-tab=missions]:before{content:'☰'!important}
+nav button[aria-current=page]:not(.card):not(.wrap){background:none;color:var(--ink);box-shadow:inset 0 -4px 0 var(--gold)}
+#sub{display:flex;justify-content:center;gap:8px;padding:10px 8px 0}
+#sub button:not(.card):not(.wrap){border-radius:30px;min-height:38px;padding:4px 18px}
+#sub button[aria-pressed=true]:not(.card):not(.wrap){background:var(--navy);color:#fff}
+.panel{background:var(--card);border:0;border-radius:18px;box-shadow:0 3px 12px #0002;text-align:center}
+@media(max-width:600px){main{padding-bottom:100px}h1 b{font-size:32px}h1 span{font-size:17px}header{padding:6px}#msg{flex-wrap:nowrap;overflow-x:auto;justify-content:safe center;white-space:nowrap;font-size:12px}.wrap{width:200px;height:290px}}
 </style></head><body>
 <header><h1 aria-label="Sim-City 3464 card packs"><b>3464</b><span>Sim-City card packs</span></h1><p id="msg" role="status">Loading…</p></header>
 <div id="out" hidden><button id="login">Sign in with Google</button></div>
 <button id="logout">Sign out</button><div id="join" hidden><input id="code" placeholder="Invite code" aria-label="Invite code"><button id="joinBtn">Join team</button></div>
-<main id="game" hidden><section id="view"></section>
-<nav><button data-tab="home">Packs</button><button data-tab="wonder">Wonder pick</button><button data-tab="binder">Card dex</button><button data-tab="missions">Missions</button><button data-tab="team">Team</button><button data-tab="trades">Trades</button><button data-tab="shop">Shop</button><button data-tab="battle">Battle</button><button data-tab="tree">Treehouse</button></nav></main>
+<main id="game" hidden><div id="sub"></div><section id="view"></section>
+<nav><button data-tab="home">Home</button><button data-tab="binder">Cards</button><button data-tab="team">Social</button><button data-tab="battle">Play</button><button data-tab="missions">Menu</button></nav></main>
 <dialog id="box"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -239,7 +249,7 @@ const rpc = (f, a) => async () => { await q(db.rpc(f,a)); await show(); };
 const label = (c, f) => `${short(card(c).name)} (${FIN[f]})`;
 async function team(){
   const all = await q(db.rpc('members'));
-  return [el('h2','','Team collections'), ...all.map(m => row(el('b','',`${m.name}: ${m.total} cards, ${m.likes} likes`),
+  return [el('h2','','Player collections'), ...all.map(m => row(el('b','',`${m.name}: ${m.total} cards, ${m.likes} likes`),
     ...m.favorites.map(id => cardEl(card(id))), btn('View collection', () => visit(m)),
     ...(m.id === me.id ? [] : [btn('Like', rpc('like_player',{pid:m.id}))])))];
 }
@@ -263,7 +273,7 @@ function offer(m, t){
 async function trades(){
   const list = await q(db.rpc('my_trades'));
   return [el('h2','','Trades'), el('p','','Offer a trade from the Team tab. You can have one offer open at a time.'),
-    ...(list.length ? [] : [row(panel('No trade offers yet', el('p','','Open a teammate’s collection and tap a card you want.'), go('Browse the team','team')))]),
+    ...(list.length ? [] : [row(panel('No trade offers yet', el('p','','Open a teammate’s collection and tap a card you want.'), go('Browse players','team')))]),
     ...list.map(t => row(el('p','',`${t.sender} gives ${label(t.give_card,t.give_finish)} for ${label(t.want_card,t.want_finish)}`),
       ...(t.to_id === me.id ? [btn('Accept', rpc('answer_trade',{t:t.id,ok:true}))] : []),
       ...(t.from_id === me.id ? [btn('Cancel', rpc('answer_trade',{t:t.id,ok:false}))] : [btn('Decline', rpc('answer_trade',{t:t.id,ok:false}))])))];
@@ -272,7 +282,7 @@ function shop(){
   const got = new Set(own.map(o => o.card_id)).size;
   return [el('h2','',`Shop: ${me.tickets} tickets`), row(btn('Claim daily gift', rpc('reward',{kind:'daily'}), me.login_day === me.day),
     btn('1 ticket: 2 pack hourglasses', rpc('reward',{kind:'buy_hg'}), !me.tickets), btn('1 ticket: 2 wonder hourglasses', rpc('reward',{kind:'buy_whg'}), !me.tickets)),
-    el('h3','','Collection milestones: 12 pack hourglasses each'), row(...[5,10,25,55].map(n =>
+    el('h3','','Collection milestones: 12 pack hourglasses each'), row(...[5,10,25,cards.length].map(n =>
       btn(`${n} cards`, rpc('reward',{kind:'milestone',n}), got < n || me.milestones.includes(n))))];
 }
 const ITEMS = {tape:'Duct tape: heal 30', battery:'Fresh battery: +20 damage', bumper:'Bumpers: block 30 next hit', wrench:'Big wrench: +10 damage'};
@@ -321,7 +331,7 @@ async function lobby(){
     panel('Today', bar('Packs opened', me.opened, 2), bar('Wonder picks', me.wondered, 1), go('Missions','missions'), go('Wonder pick','wonder'), go('Daily gift','shop')),
     panel('Waiting for you', el('p','',`${incoming} trade offer${incoming === 1 ? '' : 's'}`), go('Trades','trades'),
       el('p','',`${turns} battle${turns === 1 ? '' : 's'} need your move`), go('Battle','battle')),
-    panel('Team leaderboard', ...top.map((m,i) => el('p','',`${['🥇','🥈','🥉','4.','5.'][i]} ${m.name}: ${m.total} cards`)), go('See collections','team')),
+    panel('Leaderboard', ...top.map((m,i) => el('p','',`${['🥇','🥈','🥉','4.','5.'][i]} ${m.name}: ${m.total} cards`)), go('See collections','team')),
     panel('Card of the day', cardEl(pick(0))),
     panel('Your showcase', ...(me.favorites.length ? [row(...me.favorites.map(id => tile(card(id), own.find(o => o.card_id === id)?.finish)))] : [el('p','','Pick up to 5 favorites from your card dex.'), go('Choose cards','binder')])));
   return [hero, actions, dash];
@@ -340,8 +350,12 @@ async function tree(args = {}){
   return [el('h2','','Treehouse'), el('p','', g.status === 'won' ? 'You cleared the treehouse!' : g.status === 'lost' ? 'The deck ran out. Try again.' : `${g.left} cards left. Aces are high and ties don’t count.`),
     grid, row(btn('New game', move({fresh:true}))), el('p','','Play as often as you like. Your first win each day earns a bonus pack.')];
 }
+const GROUPS = {home:['home','wonder'], binder:['binder'], team:['team','trades'], battle:['battle','tree'], missions:['missions','shop']};
+const LABEL = {home:'Packs', wonder:'Wonder pick', team:'Players', trades:'Trades', battle:'Battle', tree:'Treehouse', missions:'Missions', shop:'Shop'};
 async function show(){
-  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false')); await load(); header(); $('view').replaceChildren(...await {home:lobby,wonder,binder,missions,team,trades,shop,battle,tree}[tab]()); }
+  const group = Object.values(GROUPS).find(g => g.includes(tab));
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === group[0] ? 'page' : 'false'));
+  $('sub').replaceChildren(...(group.length > 1 ? group.map(t => { const x = go(LABEL[t], t); x.setAttribute('aria-pressed', t === tab); return x; }) : [])); await load(); header(); $('view').replaceChildren(...await {home:lobby,wonder,binder,missions,team,trades,shop,battle,tree}[tab]()); }
 async function start(){
   const {data:{session}} = await db.auth.getSession();
   $('out').hidden = !!session; $('logout').hidden = !session;
