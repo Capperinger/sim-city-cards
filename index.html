@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+<title>Sim-City 3464 Card Packs</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#eef0f5;--ink:#0b1f4d;--card:#fff;--navy:#0b1f4d;--gold:#f2b705}
+@media(prefers-color-scheme:dark){:root{--bg:#081433;--ink:#f5f1e3;--card:#12245a}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Chakra Petch',sans-serif;text-align:center}
+header{background:var(--navy);color:var(--gold);border-bottom:8px solid var(--gold);padding:12px}
+button{font:inherit;font-weight:700;padding:10px 18px;margin:6px;border:2px solid var(--gold);background:var(--card);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.4}[hidden]{display:none!important}
+.grid{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;padding:14px}
+.card{--c:#5b6b99;position:relative;width:160px;height:230px;border:7px solid var(--c);border-radius:12px;background:var(--card);color:var(--ink);overflow:hidden;display:flex;flex-direction:column;padding:0;margin:0;transition:transform .1s}
+.rare{--c:#3d7bd9}.epic{--c:#7b3fc4}.legendary{--c:var(--gold)}
+.art{flex:1;display:grid;place-items:center;font-size:54px;background:#8883 center/cover}
+.card b{font-size:15px;padding:4px}.card small{padding-bottom:4px}
+.card:after{content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;opacity:.45;background-size:200% 200%;background-position:var(--x,30%) var(--y,30%)}
+.holo .art{background-image:linear-gradient(115deg,#f006,#ff06,#0f06,#0ff6,#f0f6)}
+.holo:after,.full:after,.signature:after{background-image:linear-gradient(115deg,transparent 30%,#f0a,#0ff,#ff0,transparent 70%)}
+.reverse:after{background-image:repeating-linear-gradient(45deg,#0000 0 12px,#8cf 14px,#0000 18px)}
+.shiny .art{filter:hue-rotate(140deg) saturate(2)}
+.shiny:after{background-image:radial-gradient(#fff 1px,transparent 3px);background-size:31px 37px;opacity:1}
+.gold{--c:#d4a017}.gold:after{background-image:linear-gradient(115deg,transparent 20%,#fc3,#fff6a0,#b80,transparent 80%)}
+.fullart .art{position:absolute;inset:0;font-size:90px}.fullart b{margin-top:auto}.fullart b,.fullart small{position:relative;background:var(--card)}
+.signature b{font-family:cursive;font-size:21px;transform:rotate(-5deg)}
+.back{background:linear-gradient(135deg,var(--navy) 62%,var(--gold) 62% 70%,var(--navy) 70%);color:var(--gold);font-size:30px;place-content:center;align-items:center}
+.locked{opacity:.4}
+@media(prefers-reduced-motion:reduce){.card{transform:none!important}}
+nav{position:sticky;bottom:0;background:var(--navy);padding:4px}
+dialog{background:var(--bg);color:var(--ink);border:3px solid var(--gold);border-radius:14px;text-align:center}
+dialog .card{width:240px;height:345px;margin:auto}
+.wrap{width:180px;height:290px;margin:20px auto;border-radius:10px;touch-action:none;cursor:grab;color:var(--gold);display:flex;flex-direction:column;justify-content:space-between;padding:0;background:linear-gradient(160deg,var(--navy),#1d3b8f,var(--navy));border:0;border-top:14px dashed var(--gold)}
+.wrap span{margin:auto;font-size:28px}
+.flair{box-shadow:0 0 14px 4px var(--gold)}.new:before{content:'NEW';position:absolute;z-index:2;background:var(--gold);color:#000;padding:2px 6px}
+select{font:inherit;padding:8px}
+</style><style>
+body{min-height:100vh;background:radial-gradient(circle at 50% -10%,#3b5bb566,transparent 60%),var(--bg);line-height:1.45}
+header{position:sticky;top:0;z-index:20;padding:8px 12px;border-bottom-width:4px}
+h1{margin:0;font-size:clamp(20px,5vw,30px)}
+#msg{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0 0;font-size:13px}
+#msg span{border:1px solid #f2b70588;border-radius:20px;padding:2px 10px;color:#fff}
+main{display:block;padding-bottom:150px}h2{margin:18px 8px 4px}
+button:not(.card):not(.wrap),select,input{font:inherit;font-weight:700;border-radius:10px;border:2px solid var(--gold);min-height:44px;background:var(--card);color:var(--ink);padding:8px 16px}
+button:not(.card):not(.wrap):not(:disabled):hover{background:var(--gold);color:#0b1f4d}
+button:active:not(:disabled){transform:scale(.96)}button:focus-visible,.card:focus-visible{outline:3px solid #6fa8ff;outline-offset:3px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(9,1fr);gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-top:3px solid var(--gold)}
+nav button:not(.card):not(.wrap){margin:0;padding:4px 2px;font-size:12px;border:0;background:none;color:#fff;min-width:0}
+nav button:before{display:block;font-size:20px}
+[data-tab=home]:before{content:'🎴'}[data-tab=wonder]:before{content:'✨'}[data-tab=binder]:before{content:'📖'}[data-tab=missions]:before{content:'🎯'}
+[data-tab=team]:before{content:'👥'}[data-tab=trades]:before{content:'🔁'}[data-tab=shop]:before{content:'🎟️'}[data-tab=battle]:before{content:'⚔️'}[data-tab=tree]:before{content:'🌳'}
+nav button[aria-current=page]:not(.card):not(.wrap){background:var(--gold);color:#0b1f4d}
+@media(max-width:600px){nav{grid-template-columns:repeat(5,1fr)}}
+.card{border-radius:16px;box-shadow:0 6px 14px #0005;content-visibility:auto;contain-intrinsic-size:160px 230px;cursor:pointer;text-align:center;font-family:inherit}
+.card b{font-size:16px}.card small{font-size:11px}
+.art{font-size:46px;font-weight:700;color:var(--ink);background-color:#6f86c933}
+.card.back{background:repeating-conic-gradient(#f2b70522 0 10deg,transparent 10deg 20deg),var(--navy);color:var(--gold);border-color:var(--gold)}
+.card.locked{border-style:dashed;box-shadow:none}.card.flair{box-shadow:0 0 16px 4px var(--gold)}
+.wrap{width:200px;height:320px;box-shadow:0 14px 30px #0007;border-radius:14px;font:inherit;position:relative}
+.wrap:after{content:'3464';position:absolute;top:38px;left:0;right:0;font-size:52px;opacity:.25}
+.wrap:not(:disabled){animation:bob 3s ease-in-out infinite}.wrap:disabled{opacity:.45}
+.wrap.torn{animation:tear .4s forwards}
+.flip{animation:flip .4s ease-out}
+dialog{max-width:min(92vw,420px)}dialog::backdrop{background:#000b}
+#view>.grid{align-items:center}
+#view>div:not(.grid){background:var(--card);border-radius:16px;margin:12px auto;max-width:760px;padding:6px;box-shadow:0 4px 12px #0003}
+#out,#join{padding:40px 12px}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@keyframes tear{40%{transform:scale(1.08) rotate(-3deg)}to{transform:scale(1.3);opacity:0}}
+@keyframes flip{from{transform:perspective(600px) rotateY(90deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.hero{display:flex;justify-content:center;align-items:center;gap:24px}
+.hero .card{pointer-events:none;opacity:.9}.hero>.card:first-child{transform:rotate(-9deg)}.hero>.card:last-child{transform:rotate(9deg)}
+@media(max-width:760px){.hero>.card{display:none}}
+.dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;max-width:940px;margin:14px auto;padding:0 12px}
+.panel{background:var(--card);border-radius:16px;border-top:5px solid var(--gold);padding:12px;box-shadow:0 4px 12px #0003}
+.panel h3{margin:0 0 8px}.panel p{margin:6px 0}.panel .card{margin:auto}
+progress{width:100%;height:12px;accent-color:var(--gold)}
+.piles{display:grid;grid-template-columns:repeat(3,minmax(0,110px));gap:10px;justify-content:center}
+.pile{background:var(--card);border-radius:12px;padding:8px}.pile b{display:block;font-size:30px}.pile .red{color:#d5273a}
+.pile button:not(.card):not(.wrap){padding:4px;width:100%;margin:2px 0}
+</style><link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e6e8ec;--ink:#0b1f4d;--card:#fff;--navy:#0b1f4d;--gold:#f2b705}
+@media(prefers-color-scheme:dark){:root{--bg:#242933;--ink:#f3f4f6;--card:#303747}}
+body{background:var(--bg);font-family:'Atkinson Hyperlegible',system-ui,sans-serif}
+h1,h2,h3,.card b,.pile b,nav button{font-family:'Big Shoulders Display','Arial Narrow',sans-serif;letter-spacing:.02em}
+header{background:var(--navy);border:0;border-bottom:6px solid var(--gold);padding:10px 16px}
+h1{display:flex;align-items:center;justify-content:center;gap:14px;color:#fff}
+h1 b{font-size:clamp(40px,11vw,68px);font-weight:900;line-height:.9;padding:2px 18px;background:var(--navy);border-radius:18px;box-shadow:inset 0 0 0 3px #fff3,0 0 0 3px var(--gold)}
+h1 span{font-size:clamp(18px,4vw,26px);font-weight:700;text-align:left;line-height:1}
+#msg span{border:0;border-radius:0;border-left:3px solid var(--gold);padding:0 8px}
+h2{font-size:32px;margin:22px 8px 8px}h3{font-size:22px}
+.wrap{width:230px;height:310px;border:0;border-radius:36px;background:repeating-linear-gradient(115deg,#fff0 0 3px,#ffffff0a 3px 5px),var(--navy);box-shadow:inset 0 0 0 4px #ffffff26,0 0 0 5px var(--gold),0 18px 30px #0006;justify-content:center;align-items:center;color:#fff}
+.wrap:after{content:'3464';position:static;opacity:1;font:900 104px/1 'Big Shoulders Display','Arial Narrow',sans-serif}
+.wrap span{margin:0;order:-1;font:700 28px 'Big Shoulders Display',sans-serif;color:var(--gold)}.wrap p{margin:8px 0 0}
+.card{border-radius:10px}.card b{font-size:20px;font-weight:900}
+.card.back{font:900 54px 'Big Shoulders Display',sans-serif;color:#fff;background:var(--navy)}
+.dash{gap:28px 22px}.panel,#view>div:not(.grid){background:none;box-shadow:none;border-radius:0;border-top:3px solid var(--gold);text-align:left}
+#view>div:not(.grid) .grid,#view>.piles .pile{text-align:center}#view>div.piles{border:0;max-width:none}
+progress{height:8px}
+nav{background:var(--navy);gap:0;padding:0 0 env(safe-area-inset-bottom)}
+nav button:not(.card):not(.wrap){font-size:17px;font-weight:700;border-radius:0;border-top:4px solid transparent;min-height:52px}
+nav button:before{content:none!important}
+nav button[aria-current=page]:not(.card):not(.wrap){background:#ffffff14;color:var(--gold);border-top-color:var(--gold)}
+button:not(.card):not(.wrap),select,input{border-radius:6px}
+.wrap:after{font-size:84px}.wrap p{order:2}
+#logout:not(.card):not(.wrap){display:block;margin:8px 8px 0 auto;min-height:32px;padding:2px 10px;font-size:13px}
+</style></head><body>
+<header><h1 aria-label="Sim-City 3464 card packs"><b>3464</b><span>Sim-City card packs</span></h1><p id="msg" role="status">Loading…</p></header>
+<div id="out" hidden><button id="login">Sign in with Google</button></div>
+<button id="logout">Sign out</button><div id="join" hidden><input id="code" placeholder="Invite code" aria-label="Invite code"><button id="joinBtn">Join team</button></div>
+<main id="game" hidden><section id="view"></section>
+<nav><button data-tab="home">Packs</button><button data-tab="wonder">Wonder pick</button><button data-tab="binder">Card dex</button><button data-tab="missions">Missions</button><button data-tab="team">Team</button><button data-tab="trades">Trades</button><button data-tab="shop">Shop</button><button data-tab="battle">Battle</button><button data-tab="tree">Treehouse</button></nav></main>
+<dialog id="box"></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Paste your Project URL and publishable key. Never the secret key.
+const URL_ = 'https://fxdvnewjkqlcdjobwkln.supabase.co';
+const KEY = 'sb_publishable_rHBYZw6ink3Yerh1QFZPKw_7GphEsOS';
+const db = supabase.createClient(URL_, KEY);
+const $ = id => document.getElementById(id), H = 36e5;
+const FIN = {normal:'Normal',reverse:'Reverse holo',holo:'Holo',shiny:'Shiny',fullart:'Full art',gold:'Gold',signature:'Signature'};
+const SYM = {common:'⚙',rare:'⚙⚙',epic:'⚙⚙⚙',legendary:'👑'}, COST = {common:35,rare:70,epic:150,legendary:500};
+let cards = [], own = [], me, skew = 0, tab = 'home', filter = 'all';
+// "Maxwell Miller" shows as "Maxwell Mi.", lengthened only if two people would match
+function short(name){
+  const [f, l=''] = name.split(' ');
+  let n = 1;
+  while (n < l.length && cards.some(c => c.name !== name && c.name.startsWith(f+' '+l.slice(0,n)))) n++;
+  return f + ' ' + l.slice(0,n) + '.';
+}
+function el(tag, cls, text){ const e = document.createElement(tag); e.className = cls; e.textContent = text ?? ''; return e; }
+function cardEl(c, finish='normal', qty){
+  const rar = c.rarity || 'common';
+  const d = el('div', `card ${rar} ${finish}`);
+  const art = el('div','art', c.photo_url ? '' : c.name.split(' ').map(w => w[0]).join(''));
+  if (c.photo_url) art.style.backgroundImage = `url("${encodeURI(c.photo_url)}")`;
+  d.append(art, el('b','',short(c.name)), el('small','',`No. ${String(c.id).padStart(3,'0')}`),
+    el('small','', (c.subteam || 'Subteam TBD') + (c.is_leader ? ', team leader' : '')),
+    el('small','', `${SYM[rar]} ${FIN[finish]}${qty > 1 ? ' ×'+qty : ''}`));
+  d.onpointermove = e => { const b = d.getBoundingClientRect(), x = (e.clientX-b.left)/b.width, y = (e.clientY-b.top)/b.height;
+    d.style.transform = `perspective(600px) rotateY(${(x-.5)*18}deg) rotateX(${(.5-y)*18}deg)`;
+    d.style.setProperty('--x', x*100+'%'); d.style.setProperty('--y', y*100+'%'); };
+  d.onpointerleave = () => d.style.transform = '';
+  return d;
+}
+
+const card = id => cards.find(c => c.id === id);
+async function q(p){ const {data,error} = await p; if (error) { $('msg').textContent = error.message; throw error; } return data; }
+const btn = (text, fn, off) => { const b = el('button','',text); b.disabled = !!off; b.onclick = async () => { b.disabled = true; try { await fn(); } finally { b.disabled = !!off; } }; return b; };
+const row = (...x) => { const d = el('div','grid'); d.append(...x); return d; };
+async function load(){
+  me = await q(db.rpc('me')); skew = Date.parse(me.now) - Date.now();
+  own = await q(db.rpc('profile',{pid:me.id}));
+}
+function stock(at, cap){ const wait = Math.max(0, Date.parse(at) - Date.now() - skew);
+  const n = Math.floor((cap*12*H - wait)/(12*H)), next = wait % (12*H) || (wait ? 12*H : 0);
+  return {n: Math.max(0,n), text: next ? `next in ${Math.floor(next/H)}h ${Math.floor(next%H/6e4)}m` : 'full'}; }
+function header(){ const p = stock(me.full_at,2), w = stock(me.wonder_at,5);
+  $('msg').replaceChildren(...[`Level ${Math.floor(me.xp/25)+1}`, `Packs opened today ${me.opened}/${2 + (me.bonus_day === me.day ? 1 : 0)}, ${me.bonus ? 'bonus pack ready' : p.text}`, `Wonder ${w.n}/5, ${w.text}`, `${me.points} points`].map(t => el('span','',t))); }
+const spend = kind => async () => { await q(db.rpc('use_hourglass',{kind})); await show(); };
+
+function zoom(c, finish, qty){
+  const mine = own.some(o => o.card_id === c.id), fav = me.favorites.includes(c.id), rar = c.rarity || 'common';
+  const spare = own.some(o => o.card_id === c.id && o.finish === finish && o.qty > 1), act = (f, a) => async () => { await q(db.rpc(f,a)); $('box').close(); await show(); };
+  $('box').replaceChildren(cardEl(c, finish, qty), row(
+    ...(spare ? [btn('Recycle a spare for dust', act('recycle',{c:c.id,f:finish}))] : []),
+    ...(mine ? [btn(`Add flair (100 of ${me.dust} dust)`, act('add_flair',{c:c.id,f:finish}), me.dust < 100)] : []),
+    mine ? btn(fav ? 'Remove from showcase' : 'Add to showcase', async () => { await q(db.rpc('set_favorite',{card:c.id})); $('box').close(); await show(); })
+         : btn(`Exchange ${COST[rar]} points`, async () => { await q(db.rpc('exchange',{card:c.id})); $('box').close(); await show(); }, me.points < COST[rar]),
+    btn('Close', () => $('box').close())));
+  $('box').showModal();
+}
+function tile(c, finish, qty){ const d = cardEl(c, finish, qty); if (own.some(o => o.card_id === c.id && o.finish === finish && o.flair)) d.classList.add('flair'); d.tabIndex = 0; d.onclick = () => zoom(c, finish, qty);
+  d.onkeydown = e => e.key === 'Enter' && d.click(); return d; }
+
+let had = new Set(), audio;
+function beep(hz){ audio ||= new AudioContext(); const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = hz; g.gain.value = .08; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + .12); navigator.vibrate?.(30); }
+function reveal(pulls){
+  let i = 0; const next = () => {
+    if (i >= pulls.length) return $('view').replaceChildren(row(...pulls.map(p => tile(card(p.card_id), p.finish))), btn('Done', show));
+    const p = pulls[i++], back = el('button','card back','3464'), isNew = !had.has(p.card_id);
+    back.setAttribute('aria-label','Flip card');
+    back.onclick = () => { const d = cardEl(card(p.card_id), p.finish); d.classList.add('flip'); if (isNew) d.classList.add('new'); beep(p.finish === 'normal' ? 440 : 880); let y0 = null, done = false; const once = () => { if (!done) { done = true; next(); } }; d.onclick = once; d.style.touchAction = 'none';
+      d.onpointerdown = e => { y0 = e.clientY; }; d.onpointerup = e => { if (y0 !== null && y0 - e.clientY > 60) once(); y0 = null; };
+      back.replaceWith(d); };
+    $('view').replaceChildren(el('p','',`Card ${i} of ${pulls.length}. Tap to flip, then tap or swipe up for the next.`), row(back), btn('Skip', () => { i = 99; next(); }));
+  }; next();
+}
+let opening = false;
+async function openPack(){
+  if (opening) return; opening = true;
+  try { had = new Set(own.map(o => o.card_id)); const pulls = await q(db.rpc('open_pack'));
+    document.querySelector('.wrap')?.classList.add('torn'); await new Promise(done => setTimeout(done, 400)); await load(); header(); reveal(pulls); } finally { opening = false; }
+}
+function home(){
+  const ready = Math.min(stock(me.full_at,2).n + me.bonus, 2 + (me.bonus_day === me.day ? 1 : 0) - me.opened), pack = el('button','wrap');
+  pack.append(el('span','','Sim-City'), el('p','', ready > 0 ? 'Swipe across to tear open' : me.opened >= 2 ? 'Come back tomorrow' : 'Charging'));
+  pack.disabled = ready <= 0;
+  let x = null;
+  pack.onpointerdown = e => { x = e.clientX; pack.setPointerCapture(e.pointerId); };
+  pack.onpointerup = e => { if (x !== null && Math.abs(e.clientX - x) > 80) openPack(); x = null; };
+  pack.onkeydown = e => { if (e.key === 'Enter') openPack(); };
+  return [pack, row(btn(`Use pack hourglass (${me.hg})`, spend('pack'), !me.hg || me.opened >= 2 || stock(me.full_at,2).n === 2),
+    btn('Offering rates', () => { $('box').replaceChildren(
+      el('p','','Rarity per card: ⚙ 60%, ⚙⚙ 25%, ⚙⚙⚙ 12%, 👑 3%'),
+      el('p','','Finish: Normal 75%, Reverse 12%, Holo 7%, Shiny 3.5%, Full art 1.8%, Gold 0.5%, Signature 0.2%'),
+      el('p','','0.05% of packs are lucky packs: all ⚙⚙⚙ or better with special finishes. Guaranteed ⚙⚙⚙ after 9 packs without one. Empty rarities fall back to other cards.'),
+      btn('Close', () => $('box').close())); $('box').showModal(); }))];
+}
+async function wonder(){
+  const offers = await q(db.rpc('wonder_offers')), have = stock(me.wonder_at,5).n;
+  return [row(btn(`Use wonder hourglass (${me.whg})`, spend('wonder'), !me.whg || have === 5)),
+    ...(offers.length ? offers.map(o => { const s = el('div','',''); s.append(el('h3','',`${o.from}’s pack`),
+      row(...o.pulls.map(p => cardEl(card(p.card_id), p.finish))),
+      btn(`Pick one at random (${o.cost} stamina)`, async () => {
+        had = new Set(own.map(o => o.card_id)); const x = await q(db.rpc('wonder_pick',{h:o.id})); await load(); header(); reveal([x]); }, have < o.cost));
+      return s; }) : [el('p','','No picks yet. They appear after a teammate opens a pack.')])];
+}
+function binder(){
+  const got = new Set(own.map(o => o.card_id));
+  const list = cards.flatMap(c => {
+    const mine = own.filter(o => o.card_id === c.id);
+    if (mine.length) return filter === 'missing' ? [] : mine.map(o => tile(c, o.finish, o.qty));
+    if (filter === 'owned') return [];
+    const d = el('button','card locked'); d.append(el('div','art','?'), el('b','',SYM[c.rarity || 'common'])); d.onclick = () => zoom(c,'normal'); return [d];
+  });
+  const fav = me.favorites.map(id => tile(card(id), own.find(o => o.card_id === id)?.finish));
+  return [el('h2','',`${got.size} of ${cards.length} collected`), ...(fav.length ? [el('h3','','Showcase'), row(...fav)] : []),
+    row(...['all','owned','missing'].map(f => btn(f, () => { filter = f; return show(); }, f === filter))), row(...list)];
+}
+function missions(){
+  return [['open1','Open 1 pack',me.opened,1,'2 pack hourglasses'],['open2','Open 2 packs',me.opened,2,'2 pack hourglasses'],['wonder','Wonder pick once',me.wondered,1,'2 wonder hourglasses']]
+    .map(([id,name,have,need,prize]) => { const done = me.claimed.includes(id); return row(el('p','',`${name} (${Math.min(have,need)}/${need}): ${prize}`),
+      btn(done ? 'Claimed' : 'Claim', async () => { await q(db.rpc('claim',{m:id})); await show(); }, done || have < need)); });
+}
+const rpc = (f, a) => async () => { await q(db.rpc(f,a)); await show(); };
+const label = (c, f) => `${short(card(c).name)} (${FIN[f]})`;
+async function team(){
+  const all = await q(db.rpc('members'));
+  return [el('h2','','Team collections'), ...all.map(m => row(el('b','',`${m.name}: ${m.total} cards, ${m.likes} likes`),
+    ...m.favorites.map(id => cardEl(card(id))), btn('View collection', () => visit(m)),
+    ...(m.id === me.id ? [] : [btn('Like', rpc('like_player',{pid:m.id}))])))];
+}
+async function visit(m){
+  const theirs = await q(db.rpc('profile',{pid:m.id}));
+  $('view').replaceChildren(el('h2','',`${m.name}’s collection`), btn('Back', show), row(...theirs.map(t => {
+    const d = cardEl(card(t.card_id), t.finish, t.qty); if (t.flair) d.classList.add('flair');
+    if (m.id !== me.id) d.onclick = () => offer(m, t); return d; })));
+}
+function offer(m, t){
+  const rar = c => card(c).rarity || 'common', pick = el('select','');
+  const mine = own.filter(o => rar(o.card_id) === rar(t.card_id));
+  pick.append(...mine.map((o,i) => new Option(label(o.card_id,o.finish), i)));
+  const spare = own.find(o => o.card_id === t.card_id && o.qty > 1);
+  $('box').replaceChildren(el('p','',`Ask ${m.name} for ${label(t.card_id,t.finish)} and give:`), pick, row(
+    btn('Offer trade', async () => { const o = mine[pick.value]; await q(db.rpc('offer_trade',{pid:m.id,gc:o.card_id,gf:o.finish,wc:t.card_id,wf:t.finish})); $('box').close(); }, !mine.length),
+    ...(spare ? [btn('Share my spare of this card', async () => { await q(db.rpc('share_card',{pid:m.id,c:spare.card_id,f:spare.finish})); $('box').close(); await show(); })] : []),
+    btn('Close', () => $('box').close())));
+  $('box').showModal();
+}
+async function trades(){
+  const list = await q(db.rpc('my_trades'));
+  return [el('h2','','Trades'), el('p','','Offer a trade from the Team tab. You can have one offer open at a time.'),
+    ...(list.length ? [] : [row(panel('No trade offers yet', el('p','','Open a teammate’s collection and tap a card you want.'), go('Browse the team','team')))]),
+    ...list.map(t => row(el('p','',`${t.sender} gives ${label(t.give_card,t.give_finish)} for ${label(t.want_card,t.want_finish)}`),
+      ...(t.to_id === me.id ? [btn('Accept', rpc('answer_trade',{t:t.id,ok:true}))] : []),
+      ...(t.from_id === me.id ? [btn('Cancel', rpc('answer_trade',{t:t.id,ok:false}))] : [btn('Decline', rpc('answer_trade',{t:t.id,ok:false}))])))];
+}
+function shop(){
+  const got = new Set(own.map(o => o.card_id)).size;
+  return [el('h2','',`Shop: ${me.tickets} tickets`), row(btn('Claim daily gift', rpc('reward',{kind:'daily'}), me.login_day === me.day),
+    btn('1 ticket: 2 pack hourglasses', rpc('reward',{kind:'buy_hg'}), !me.tickets), btn('1 ticket: 2 wonder hourglasses', rpc('reward',{kind:'buy_whg'}), !me.tickets)),
+    el('h3','','Collection milestones: 12 pack hourglasses each'), row(...[5,10,25,55].map(n =>
+      btn(`${n} cards`, rpc('reward',{kind:'milestone',n}), got < n || me.milestones.includes(n))))];
+}
+const ITEMS = {tape:'Duct tape: heal 30', battery:'Fresh battery: +20 damage', bumper:'Bumpers: block 30 next hit', wrench:'Big wrench: +10 damage'};
+let picks = null;
+async function battle(){
+  const list = await q(db.rpc('my_battles')), all = await q(db.rpc('members'));
+  picks ||= [...me.deck];
+  const owned = [...new Set(own.map(o => o.card_id))];
+  const who = el('select',''), last = document.querySelector('#view select')?.value; who.append(...all.filter(m => m.id !== me.id).map(m => new Option(m.name, m.id))); if (last) who.value = last;
+  const side = (s, title) => { const c = s.cards[0]; return row(el('b','',`${title}: ${s.cards.length} cards left${s.shield ? ', shielded' : ''}`),
+    cardEl(card(c.id)), el('p','',`HP ${c.hp}/${c.max}, attack ${c.atk}`)); };
+  const games = list.map(g => {
+    const first = g.p1 === me.id, foe = first ? g.p2 : g.p1, name = first ? g.n2 : g.n1, box = el('div','');
+    box.append(el('h3','',`Battle with ${name}`));
+    if (g.status === 'invite') box.append(row(first ? el('p','','Waiting for them to accept') : btn('Accept', rpc('accept_battle',{b:g.id})), btn('Cancel', rpc('quit_battle',{b:g.id}))));
+    else if (g.status === 'done') box.append(el('p','', !g.winner ? 'Cancelled' : g.winner === me.id ? 'You won' : 'You lost'));
+    else { const mine = g.state[me.id];
+      box.append(side(g.state[foe], name), side(mine, 'You'), el('p','', g.turn === me.id ? 'Your turn' : 'Their turn'));
+      if (g.turn === me.id) box.append(row(btn('Attack', rpc('play',{b:g.id})), ...(mine.items || []).map(i => btn(`${ITEMS[i]}, then attack`, rpc('play',{b:g.id,item:i})))));
+      box.append(btn('Forfeit', rpc('quit_battle',{b:g.id}))); }
+    return box;
+  });
+  return [el('h2','','Battle'), row(who, btn('Challenge', () => rpc('challenge',{pid:who.value})(), !who.value)), ...(games.length ? games : [row(panel('No battles yet', el('p','','Save a 5-card deck below, pick a teammate and press Challenge.')))]),
+    el('h3','',`Your deck: ${picks.length} of 5 picked`), row(btn('Save deck', rpc('set_deck',{ids:picks}), picks.length !== 5)),
+    row(...owned.map(id => btn(`${picks.includes(id) ? '✓ ' : ''}${short(card(id).name)}`, () => {
+      picks = picks.includes(id) ? picks.filter(x => x !== id) : [...picks, id].slice(-5); return show(); })))];
+}
+setInterval(() => { if (me && tab === 'battle' && !document.hidden && document.activeElement?.tagName !== 'SELECT') show(); }, 8000);
+const panel = (title, ...x) => { const d = el('div','panel'); d.append(el('h3','',title), ...x); return d; };
+const bar = (text, have, need) => { const d = el('div',''), p = el('progress',''); p.max = need || 1; p.value = Math.min(have, need); d.append(el('p','',`${text}: ${Math.min(have,need)}/${need}`), p); return d; };
+const go = (text, t) => btn(text, () => { tab = t; return show(); });
+async function lobby(){
+  const [all, offers, fights] = await Promise.all(['members','my_trades','my_battles'].map(f => q(db.rpc(f))));
+  const got = new Set(own.map(o => o.card_id)), [pack, actions] = home();
+  const day = Math.floor(Date.now() / 864e5), pick = n => cards[(day + n) % cards.length];
+  const side = n => cardEl(pick(n), got.has(pick(n).id) ? 'holo' : 'normal');
+  const hero = el('div','hero'); hero.append(side(7), pack, side(19));
+  const incoming = offers.filter(t => t.to_id === me.id).length;
+  const turns = fights.filter(g => (g.status === 'active' && g.turn === me.id) || (g.status === 'invite' && g.p2 === me.id)).length;
+  const top = [...all].sort((a,b) => b.total - a.total).slice(0,5);
+  const dash = el('div','dash');
+  dash.append(
+    panel('Your collection', bar('All cards', got.size, cards.length),
+      ...Object.keys(SYM).map(k => [k, cards.filter(c => (c.rarity || 'common') === k)]).filter(([,l]) => l.length)
+        .map(([k,l]) => bar(SYM[k], l.filter(c => got.has(c.id)).length, l.length)), go('Open card dex','binder')),
+    panel('Today', bar('Packs opened', me.opened, 2), bar('Wonder picks', me.wondered, 1), go('Missions','missions'), go('Wonder pick','wonder'), go('Daily gift','shop')),
+    panel('Waiting for you', el('p','',`${incoming} trade offer${incoming === 1 ? '' : 's'}`), go('Trades','trades'),
+      el('p','',`${turns} battle${turns === 1 ? '' : 's'} need your move`), go('Battle','battle')),
+    panel('Team leaderboard', ...top.map((m,i) => el('p','',`${['🥇','🥈','🥉','4.','5.'][i]} ${m.name}: ${m.total} cards`)), go('See collections','team')),
+    panel('Card of the day', cardEl(pick(0))),
+    panel('Your showcase', ...(me.favorites.length ? [row(...me.favorites.map(id => tile(card(id), own.find(o => o.card_id === id)?.finish)))] : [el('p','','Pick up to 5 favorites from your card dex.'), go('Choose cards','binder')])));
+  return [hero, actions, dash];
+}
+async function tree(args = {}){
+  const g = await q(db.rpc('treehouse', args));
+  const move = a => async () => { const v = await tree(a); await load(); header(); $('view').replaceChildren(...v); };
+  const grid = el('div','piles');
+  grid.append(...g.piles.map((p, i) => {
+    const suit = Math.floor(p.c / 13), d = el('div','pile');
+    d.append(el('b', suit === 1 || suit === 2 ? 'red' : '', ['2','3','4','5','6','7','8','9','10','J','Q','K','A'][p.c % 13] + ['♠','♥','♦','♣'][suit]),
+      el('small','', p.n ? `${p.n} to clear` : 'Cleared ✓'));
+    if (p.n && g.status === 'play') d.append(btn('▲ Higher', move({pile:i,higher:true})), btn('▼ Lower', move({pile:i,higher:false})));
+    return d;
+  }));
+  return [el('h2','','Treehouse'), el('p','', g.status === 'won' ? 'You cleared the treehouse!' : g.status === 'lost' ? 'The deck ran out. Try again.' : `${g.left} cards left. Aces are high and ties don’t count.`),
+    grid, row(btn('New game', move({fresh:true}))), el('p','','Play as often as you like. Your first win each day earns a bonus pack.')];
+}
+async function show(){
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false')); await load(); header(); $('view').replaceChildren(...await {home:lobby,wonder,binder,missions,team,trades,shop,battle,tree}[tab]()); }
+async function start(){
+  const {data:{session}} = await db.auth.getSession();
+  $('out').hidden = !!session; $('logout').hidden = !session;
+  if (!session) return $('msg').textContent = 'Sign in to open packs.';
+  const mine = await q(db.from('players').select('id'));
+  if (!await q(db.rpc('join_team',{code:''}))) { $('logout').hidden = false; return $('msg').textContent = 'This email is not on the team list.'; }
+  cards = await q(db.from('cards').select('*').order('name'));
+  $('game').hidden = false; await show();
+}
+$('logout').onclick = async () => { await db.auth.signOut(); location.reload(); };
+$('login').onclick = () => q(db.auth.signInWithOAuth({provider:'google', options:{redirectTo: location.origin + location.pathname}}));
+$('joinBtn').onclick = async () => { if (await q(db.rpc('join_team',{code:$('code').value.trim()}))) start(); else $('msg').textContent = 'That code didn’t work.'; };
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.tab; show(); });
+setInterval(() => me && header(), 30000);
+start().catch(e => $('msg').textContent = 'Could not connect: ' + e.message);
+</script></body></html>
