@@ -116,6 +116,25 @@ nav button[aria-current=page]:not(.card):not(.wrap){background:none;color:var(--
 #sub button[aria-pressed=true]:not(.card):not(.wrap){background:var(--navy);color:#fff}
 .panel{background:var(--card);border:0;border-radius:18px;box-shadow:0 3px 12px #0002;text-align:center}
 @media(max-width:600px){main{padding-bottom:100px}h1 b{font-size:32px}h1 span{font-size:17px}header{padding:6px}#msg{flex-wrap:nowrap;overflow-x:auto;justify-content:safe center;white-space:nowrap;font-size:12px}.wrap{width:200px;height:290px}}
+#msg,#msg:is(p){flex-wrap:wrap!important;justify-content:center!important;overflow:visible!important;white-space:normal!important;row-gap:2px}
+.wrap p{font-size:14px;padding:0 14px}
+select{min-width:170px;max-width:80vw}
+#view>div:not(.grid){text-align:center}
+#view>.player{display:flex;flex-direction:column;align-items:center;background:var(--card);border-radius:18px;margin:12px;padding:12px}
+.player .grid{padding:8px 0}
+@media(hover:none){button:not(.card):not(.wrap):not(:disabled):not([aria-pressed=true]):hover{background:var(--card);color:var(--ink)}}
+.wrap.torn{animation:rip .9s forwards}
+@keyframes rip{10%,30%,50%{transform:rotate(-4deg) scale(1.04)}20%,40%{transform:rotate(4deg) scale(1.08)}65%{transform:scale(1.15);filter:brightness(2.5)}to{transform:scale(1.7) translateY(-40px);opacity:0}}
+.card.flip{animation:spin .6s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes spin{from{transform:perspective(700px) rotateY(180deg) scale(.6)}}
+.card.back.hint-rare{box-shadow:0 0 22px 6px #3d7bd9}.card.back.hint-epic{box-shadow:0 0 28px 10px #a855f7}.card.back.hint-legendary{box-shadow:0 0 34px 14px #f2b705}
+.fx{position:fixed;z-index:30;pointer-events:none;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--c);animation:spark .9s ease-out forwards}
+@keyframes spark{to{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0}}
+.flash{position:fixed;inset:0;z-index:25;pointer-events:none;background:radial-gradient(circle,var(--c),transparent 70%);animation:fade .7s forwards}
+@keyframes fade{to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.fx,.flash{display:none}}
+.card small{padding-left:2px;padding-right:2px}
+.tier{margin:12px 0 0;padding:4px 10px;border-left:8px solid #5b6b99;font-weight:700}.tier.rare{border-color:#3d7bd9}.tier.epic{border-color:#7b3fc4}.tier.legendary{border-color:var(--gold)}
 </style></head><body>
 <header><h1 aria-label="Sim-City 3464 card packs"><b>3464</b><span>Sim-City card packs</span></h1><p id="msg" role="status">Loading…</p></header>
 <div id="out" hidden><button id="login">Sign in with Google</button></div>
@@ -130,6 +149,7 @@ const URL_ = 'https://fxdvnewjkqlcdjobwkln.supabase.co';
 const KEY = 'sb_publishable_rHBYZw6ink3Yerh1QFZPKw_7GphEsOS';
 const db = supabase.createClient(URL_, KEY);
 const $ = id => document.getElementById(id), H = 36e5;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const FIN = {normal:'Normal',reverse:'Reverse holo',holo:'Holo',shiny:'Shiny',fullart:'Full art',gold:'Gold',signature:'Signature'};
 const SYM = {common:'⚙',rare:'⚙⚙',epic:'⚙⚙⚙',legendary:'👑'}, COST = {common:35,rare:70,epic:150,legendary:500};
 let cards = [], own = [], me, skew = 0, tab = 'home', filter = 'all';
@@ -148,7 +168,7 @@ function cardEl(c, finish='normal', qty){
   if (c.photo_url) art.style.backgroundImage = `url("${encodeURI(c.photo_url)}")`;
   d.append(art, el('b','',short(c.name)), el('small','',`No. ${String(c.id).padStart(3,'0')}`),
     el('small','', (c.subteam || 'Subteam TBD') + (c.is_leader ? ', team leader' : '')),
-    el('small','', `${SYM[rar]} ${FIN[finish]}${qty > 1 ? ' ×'+qty : ''}`));
+    el('small','', `${SYM[rar]} ${rar[0].toUpperCase() + rar.slice(1)}, ${FIN[finish]}${qty > 1 ? ' ×'+qty : ''}`));
   d.onpointermove = e => { const b = d.getBoundingClientRect(), x = (e.clientX-b.left)/b.width, y = (e.clientY-b.top)/b.height;
     d.style.transform = `perspective(600px) rotateY(${(x-.5)*18}deg) rotateX(${(.5-y)*18}deg)`;
     d.style.setProperty('--x', x*100+'%'); d.style.setProperty('--y', y*100+'%'); };
@@ -187,14 +207,22 @@ function tile(c, finish, qty){ const d = cardEl(c, finish, qty); if (own.some(o 
 
 let had = new Set(), audio;
 function beep(hz){ audio ||= new AudioContext(); const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = hz; g.gain.value = .08; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + .12); navigator.vibrate?.(30); }
+function burst(from, rar){
+  const n = {rare:14, epic:28, legendary:50}[rar]; if (!n) return;
+  const color = {rare:'#3d7bd9', epic:'#a855f7', legendary:'#f2b705'}[rar], b = from.getBoundingClientRect();
+  const add = (cls, style) => { const e = el('div', cls); e.style.cssText = `--c:${color};${style}`; e.onanimationend = () => e.remove(); document.body.append(e); };
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283, d = 100 + Math.random() * 130;
+    add('fx', `left:${b.left+b.width/2}px;top:${b.top+b.height/2}px;--dx:${Math.cos(a)*d}px;--dy:${Math.sin(a)*d}px`); }
+  if (rar !== 'rare') add('flash', '');
+}
 function reveal(pulls){
   let i = 0; const next = () => {
     if (i >= pulls.length) return $('view').replaceChildren(row(...pulls.map(p => tile(card(p.card_id), p.finish))), btn('Done', show));
     const p = pulls[i++], back = el('button','card back','3464'), isNew = !had.has(p.card_id);
-    back.setAttribute('aria-label','Flip card');
+    back.setAttribute('aria-label','Flip card'); back.classList.add('hint-' + card(p.card_id).rarity);
     back.onclick = () => { const d = cardEl(card(p.card_id), p.finish); d.classList.add('flip'); if (isNew) d.classList.add('new'); beep(p.finish === 'normal' ? 440 : 880); let y0 = null, done = false; const once = () => { if (!done) { done = true; next(); } }; d.onclick = once; d.style.touchAction = 'none';
       d.onpointerdown = e => { y0 = e.clientY; }; d.onpointerup = e => { if (y0 !== null && y0 - e.clientY > 60) once(); y0 = null; };
-      back.replaceWith(d); };
+      back.replaceWith(d); burst(d, card(p.card_id).rarity); };
     $('view').replaceChildren(el('p','',`Card ${i} of ${pulls.length}. Tap to flip, then tap or swipe up for the next.`), row(back), btn('Skip', () => { i = 99; next(); }));
   }; next();
 }
@@ -202,7 +230,7 @@ let opening = false;
 async function openPack(){
   if (opening) return; opening = true;
   try { had = new Set(own.map(o => o.card_id)); const pulls = await q(db.rpc('open_pack'));
-    document.querySelector('.wrap')?.classList.add('torn'); await new Promise(done => setTimeout(done, 400)); await load(); header(); reveal(pulls); } finally { opening = false; }
+    document.querySelector('.wrap')?.classList.add('torn'); await new Promise(done => setTimeout(done, 850)); await load(); header(); reveal(pulls); } finally { opening = false; }
 }
 function home(){
   const ready = Math.min(stock(me.full_at,2).n + me.bonus, 2 + (me.bonus_day === me.day ? 1 : 0) - me.opened), pack = el('button','wrap');
@@ -212,7 +240,8 @@ function home(){
   pack.onpointerdown = e => { x = e.clientX; pack.setPointerCapture(e.pointerId); };
   pack.onpointerup = e => { if (x !== null && Math.abs(e.clientX - x) > 80) openPack(); x = null; };
   pack.onkeydown = e => { if (e.key === 'Enter') openPack(); };
-  return [pack, row(btn(`Use pack hourglass (${me.hg})`, spend('pack'), !me.hg || me.opened >= 2 || stock(me.full_at,2).n === 2),
+  const why = me.opened >= 2 ? 'Hourglasses can’t go past the daily limit.' : stock(me.full_at,2).n === 2 ? 'Your packs are fully charged, so no hourglass is needed.' : !me.hg ? 'You have no pack hourglasses left.' : 'Each hourglass cuts 1 hour off the recharge.';
+  return [pack, el('p','',why), row(btn(`Use pack hourglass (${me.hg})`, spend('pack'), !me.hg || me.opened >= 2 || stock(me.full_at,2).n === 2),
     btn('Offering rates', () => { $('box').replaceChildren(
       el('p','','Rarity per card: ⚙ 60%, ⚙⚙ 25%, ⚙⚙⚙ 12%, 👑 3%'),
       el('p','','Finish: Normal 75%, Reverse 12%, Holo 7%, Shiny 3.5%, Full art 1.8%, Gold 0.5%, Signature 0.2%'),
@@ -226,19 +255,29 @@ async function wonder(){
       row(...o.pulls.map(p => cardEl(card(p.card_id), p.finish))),
       btn(`Pick one at random (${o.cost} stamina)`, async () => {
         had = new Set(own.map(o => o.card_id)); const x = await q(db.rpc('wonder_pick',{h:o.id})); await load(); header(); reveal([x]); }, have < o.cost));
-      return s; }) : [el('p','','No picks yet. They appear after a teammate opens a pack.')])];
+      return s; }) : [el('p','','No picks yet. They appear after another player opens a pack.')])];
+}
+const RATE = {legendary:3, epic:12, rare:25, common:60}, RANK = {legendary:0, epic:1, rare:2, common:3};
+let rarestFirst = false;
+function guide(){
+  $('box').replaceChildren(el('h3','','Rarity guide, rarest first'), ...Object.keys(RATE).flatMap(k => {
+    const n = cards.filter(c => (c.rarity || 'common') === k).length, line = el('p','tier ' + k, `${SYM[k]} ${k.toUpperCase()}: ${n} cards`);
+    return n ? [line, el('small','',`${RATE[k]}% of pulls, about ${(RATE[k]/n).toFixed(2)}% for any one of them`)] : [];
+  }), row(btn('Close', () => $('box').close())));
+  $('box').showModal();
 }
 function binder(){
   const got = new Set(own.map(o => o.card_id));
-  const list = cards.flatMap(c => {
+  const sorted = rarestFirst ? [...cards].sort((a,b) => RANK[a.rarity || 'common'] - RANK[b.rarity || 'common']) : cards;
+  const list = sorted.flatMap(c => {
     const mine = own.filter(o => o.card_id === c.id);
     if (mine.length) return filter === 'missing' ? [] : mine.map(o => tile(c, o.finish, o.qty));
     if (filter === 'owned') return [];
     const d = el('button','card locked'); d.append(el('div','art','?'), el('b','',SYM[c.rarity || 'common'])); d.onclick = () => zoom(c,'normal'); return [d];
   });
   const fav = me.favorites.map(id => tile(card(id), own.find(o => o.card_id === id)?.finish));
-  return [el('h2','',`${got.size} of ${cards.length} collected`), ...(fav.length ? [el('h3','','Showcase'), row(...fav)] : []),
-    row(...['all','owned','missing'].map(f => btn(f, () => { filter = f; return show(); }, f === filter))), row(...list)];
+  return [el('h2','',`${got.size} of ${cards.length} collected`), row(btn('Rarity guide', guide), btn(rarestFirst ? 'Sort by number' : 'Sort rarest first', () => { rarestFirst = !rarestFirst; return show(); })), ...(fav.length ? [el('h3','','Showcase'), row(...fav)] : []),
+    row(...['all','owned','missing'].map(f => btn(f[0].toUpperCase() + f.slice(1), () => { filter = f; return show(); }, f === filter))), row(...list)];
 }
 function missions(){
   return [['open1','Open 1 pack',me.opened,1,'2 pack hourglasses'],['open2','Open 2 packs',me.opened,2,'2 pack hourglasses'],['wonder','Wonder pick once',me.wondered,1,'2 wonder hourglasses']]
@@ -249,9 +288,9 @@ const rpc = (f, a) => async () => { await q(db.rpc(f,a)); await show(); };
 const label = (c, f) => `${short(card(c).name)} (${FIN[f]})`;
 async function team(){
   const all = await q(db.rpc('members'));
-  return [el('h2','','Player collections'), ...all.map(m => row(el('b','',`${m.name}: ${m.total} cards, ${m.likes} likes`),
-    ...m.favorites.map(id => cardEl(card(id))), btn('View collection', () => visit(m)),
-    ...(m.id === me.id ? [] : [btn('Like', rpc('like_player',{pid:m.id}))])))];
+  return [el('h2','','Player collections'), ...all.map(m => { const d = el('div','player'); d.append(el('b','',`${m.name}: ${plural(m.total,'card')}, ${plural(m.likes,'like')}`),
+    ...(m.favorites.length ? [row(...m.favorites.map(id => cardEl(card(id))))] : []), row(btn('View collection', () => visit(m)),
+    ...(m.id === me.id ? [] : [btn('Like', rpc('like_player',{pid:m.id}))]))); return d; })];
 }
 async function visit(m){
   const theirs = await q(db.rpc('profile',{pid:m.id}));
@@ -272,15 +311,15 @@ function offer(m, t){
 }
 async function trades(){
   const list = await q(db.rpc('my_trades'));
-  return [el('h2','','Trades'), el('p','','Offer a trade from the Team tab. You can have one offer open at a time.'),
-    ...(list.length ? [] : [row(panel('No trade offers yet', el('p','','Open a teammate’s collection and tap a card you want.'), go('Browse players','team')))]),
+  return [el('h2','','Trades'), el('p','','Offer a trade from the Players page. You can have one offer open at a time.'),
+    ...(list.length ? [] : [row(panel('No trade offers yet', el('p','','Open a player’s collection and tap a card you want.'), go('Browse players','team')))]),
     ...list.map(t => row(el('p','',`${t.sender} gives ${label(t.give_card,t.give_finish)} for ${label(t.want_card,t.want_finish)}`),
       ...(t.to_id === me.id ? [btn('Accept', rpc('answer_trade',{t:t.id,ok:true}))] : []),
       ...(t.from_id === me.id ? [btn('Cancel', rpc('answer_trade',{t:t.id,ok:false}))] : [btn('Decline', rpc('answer_trade',{t:t.id,ok:false}))])))];
 }
 function shop(){
   const got = new Set(own.map(o => o.card_id)).size;
-  return [el('h2','',`Shop: ${me.tickets} tickets`), row(btn('Claim daily gift', rpc('reward',{kind:'daily'}), me.login_day === me.day),
+  return [el('h2','',`Shop: ${plural(me.tickets,'ticket')}`), row(btn('Claim daily gift', rpc('reward',{kind:'daily'}), me.login_day === me.day),
     btn('1 ticket: 2 pack hourglasses', rpc('reward',{kind:'buy_hg'}), !me.tickets), btn('1 ticket: 2 wonder hourglasses', rpc('reward',{kind:'buy_whg'}), !me.tickets)),
     el('h3','','Collection milestones: 12 pack hourglasses each'), row(...[5,10,25,cards.length].map(n =>
       btn(`${n} cards`, rpc('reward',{kind:'milestone',n}), got < n || me.milestones.includes(n))))];
@@ -292,7 +331,7 @@ async function battle(){
   picks ||= [...me.deck];
   const owned = [...new Set(own.map(o => o.card_id))];
   const who = el('select',''), last = document.querySelector('#view select')?.value; who.append(...all.filter(m => m.id !== me.id).map(m => new Option(m.name, m.id))); if (last) who.value = last;
-  const side = (s, title) => { const c = s.cards[0]; return row(el('b','',`${title}: ${s.cards.length} cards left${s.shield ? ', shielded' : ''}`),
+  const side = (s, title) => { const c = s.cards[0]; return row(el('b','',`${title}: ${plural(s.cards.length,'card')} left${s.shield ? ', shielded' : ''}`),
     cardEl(card(c.id)), el('p','',`HP ${c.hp}/${c.max}, attack ${c.atk}`)); };
   const games = list.map(g => {
     const first = g.p1 === me.id, foe = first ? g.p2 : g.p1, name = first ? g.n2 : g.n1, box = el('div','');
@@ -305,7 +344,7 @@ async function battle(){
       box.append(btn('Forfeit', rpc('quit_battle',{b:g.id}))); }
     return box;
   });
-  return [el('h2','','Battle'), row(who, btn('Challenge', () => rpc('challenge',{pid:who.value})(), !who.value)), ...(games.length ? games : [row(panel('No battles yet', el('p','','Save a 5-card deck below, pick a teammate and press Challenge.')))]),
+  return [el('h2','','Battle'), row(who, btn('Challenge', () => rpc('challenge',{pid:who.value})(), !who.value)), ...(games.length ? games : [row(panel('No battles yet', el('p','','Save a 5-card deck below, pick a player and press Challenge.')))]),
     el('h3','',`Your deck: ${picks.length} of 5 picked`), row(btn('Save deck', rpc('set_deck',{ids:picks}), picks.length !== 5)),
     row(...owned.map(id => btn(`${picks.includes(id) ? '✓ ' : ''}${short(card(id).name)}`, () => {
       picks = picks.includes(id) ? picks.filter(x => x !== id) : [...picks, id].slice(-5); return show(); })))];
@@ -316,7 +355,7 @@ const bar = (text, have, need) => { const d = el('div',''), p = el('progress',''
 const go = (text, t) => btn(text, () => { tab = t; return show(); });
 async function lobby(){
   const [all, offers, fights] = await Promise.all(['members','my_trades','my_battles'].map(f => q(db.rpc(f))));
-  const got = new Set(own.map(o => o.card_id)), [pack, actions] = home();
+  const got = new Set(own.map(o => o.card_id)), [pack, why, actions] = home();
   const day = Math.floor(Date.now() / 864e5), pick = n => cards[(day + n) % cards.length];
   const side = n => cardEl(pick(n), got.has(pick(n).id) ? 'holo' : 'normal');
   const hero = el('div','hero'); hero.append(side(7), pack, side(19));
@@ -334,7 +373,7 @@ async function lobby(){
     panel('Leaderboard', ...top.map((m,i) => el('p','',`${['🥇','🥈','🥉','4.','5.'][i]} ${m.name}: ${m.total} cards`)), go('See collections','team')),
     panel('Card of the day', cardEl(pick(0))),
     panel('Your showcase', ...(me.favorites.length ? [row(...me.favorites.map(id => tile(card(id), own.find(o => o.card_id === id)?.finish)))] : [el('p','','Pick up to 5 favorites from your card dex.'), go('Choose cards','binder')])));
-  return [hero, actions, dash];
+  return [hero, why, actions, dash];
 }
 async function tree(args = {}){
   const g = await q(db.rpc('treehouse', args));
