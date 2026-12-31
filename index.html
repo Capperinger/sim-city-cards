@@ -352,13 +352,30 @@ function shop(){
 }
 const ITEMS = {tape:'Duct tape: heal 30', battery:'Fresh battery: +20 damage', bumper:'Bumpers: block 30 next hit', wrench:'Big wrench: +10 damage'};
 let picks = null;
+
+const RING = ['Spark','Metal','Torque','Design','Funding','Code'];
+const EFFECT = {brownout:'no items for them next turn', loop:'blocks their next big move', heal:'heals 20', pierce:'ignores shields', gear:'+20 if they are hurt', grant:'gain an item', power:'+10 damage'};
+const elemText = e => { const i = RING.indexOf(e); return i < 0 ? e + ', no weakness' : e + ', weak to ' + RING[(i + 5) % 6]; };
+const bonus = c => ({legendary:30, epic:20, rare:10}[c.rarity] || 0);
+const moveText = c => `${elemText(c.elem || 'Leader')}. ${c.quick || 'Pep Talk'}: ${20 + bonus(c)}. ${c.big || 'Drive Team Call'}: ${40 + bonus(c) + ((c.fx || 'power') === 'power' ? 10 : 0)}, ${EFFECT[c.fx || 'power']}.`;
+const plainZoom = zoom; zoom = (c, finish, qty) => { plainZoom(c, finish, qty); $('box').append(el('p','',moveText(c))); };
+let held = null;
+function moves(g, mine){
+  const c = mine.cards[0], ready = !mine.cool && !mine.nobig;
+  if (mine.noitem || !(mine.items || []).includes(held)) held = null;
+  const use = big => async () => { const item = held; held = null; await q(db.rpc('play',{b:g.id, item, big})); await show(); };
+  return [row(...(mine.noitem ? [el('p','','Brownout: no items this turn')] : (mine.items || []).map(i => btn((held === i ? '✓ ' : '') + ITEMS[i], () => { held = held === i ? null : i; return show(); })))),
+    row(btn(`${c.q || 'Attack'}: ${c.atk}`, use(false)),
+      btn(`${c.b || 'Big move'}: ${c.atk + (c.fx === 'power' ? 30 : 20)}${ready ? '' : ' (not ready)'}`, use(true), !ready)),
+    el('small','',`Big move effect: ${EFFECT[c.fx || 'power']}. Weakness adds 20.`)];
+}
 async function battle(){
   const list = await q(db.rpc('my_battles')), all = await q(db.rpc('members'));
   picks ||= [...me.deck];
   const owned = [...new Set(own.map(o => o.card_id))];
   const who = el('select',''), last = document.querySelector('#view select')?.value; who.append(...all.filter(m => m.id !== me.id).map(m => new Option(m.name, m.id))); if (last) who.value = last;
   const side = (s, title) => { const c = s.cards[0]; return row(el('b','',`${title}: ${plural(s.cards.length,'card')} left${s.shield ? ', shielded' : ''}`),
-    cardEl(card(c.id)), el('p','',`HP ${c.hp}/${c.max}, attack ${c.atk}`)); };
+    cardEl(card(c.id)), el('p','',`HP ${c.hp}/${c.max}. ${elemText(c.el || 'Leader')}`)); };
   const games = list.map(g => {
     const first = g.p1 === me.id, foe = first ? g.p2 : g.p1, name = first ? g.n2 : g.n1, box = el('div','');
     box.append(el('h3','',`Battle with ${name}`));
@@ -366,7 +383,7 @@ async function battle(){
     else if (g.status === 'done') box.append(el('p','', !g.winner ? 'Cancelled' : g.winner === me.id ? 'You won' : 'You lost'));
     else { const mine = g.state[me.id];
       box.append(side(g.state[foe], name), side(mine, 'You'), el('p','', g.turn === me.id ? 'Your turn' : 'Their turn'));
-      if (g.turn === me.id) box.append(row(btn('Attack', rpc('play',{b:g.id})), ...(mine.items || []).map(i => btn(`${ITEMS[i]}, then attack`, rpc('play',{b:g.id,item:i})))));
+      if (g.turn === me.id) box.append(...moves(g, mine));
       box.append(btn('Forfeit', rpc('quit_battle',{b:g.id}))); }
     return box;
   });
