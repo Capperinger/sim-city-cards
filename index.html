@@ -119,7 +119,7 @@ function cardEl(c, finish='normal', qty, flairs=[]){
   if (c.photo_url) art.style.backgroundImage = `url("${encodeURI(c.photo_url)}")`;
   d.append(art, el('b','',short(c.name)), el('small','',`No. ${String(c.id).padStart(3,'0')}`),
     el('small','', (c.subteam || 'Subteam TBD') + (c.is_leader ? ', team leader' : '')),
-    el('small','', `${SYM[rar]} ${rar[0].toUpperCase() + rar.slice(1)}, ${finName(finish)}${qty > 1 ? ' ×'+qty : ''}`));
+    el('small','', `${c.secret ? '🤫 Secret' : SYM[rar] + ' ' + rar[0].toUpperCase() + rar.slice(1)}, ${finName(finish)}${qty > 1 ? ' ×'+qty : ''}`));
   fx.forEach(x => { d.classList.add('s-'+x); d.append(el('i','ov ov-'+x)); });
   d.onpointermove = e => { const b = d.getBoundingClientRect(), x = (e.clientX-b.left)/b.width, y = (e.clientY-b.top)/b.height;
     d.style.transform = `perspective(600px) rotateY(${(x-.5)*18}deg) rotateX(${(.5-y)*18}deg)`;
@@ -128,6 +128,7 @@ function cardEl(c, finish='normal', qty, flairs=[]){
   return d;
 }
 
+const pub = () => cards.filter(c => !c.secret); // secrets only load once you own them
 const card = id => cards.find(c => c.id === id);
 async function q(p){ const {data,error} = await p; if (error) { $('msg').textContent = error.message; throw error; } return data; }
 const btn = (text, fn, off) => { const b = el('button','',text); b.disabled = !!off; b.onclick = async () => { b.disabled = true; try { await fn(); } finally { b.disabled = !!off; } }; return b; };
@@ -135,6 +136,7 @@ const row = (...x) => { const d = el('div','grid'); d.append(...x); return d; };
 async function load(){
   me = await q(db.rpc('me')); skew = Date.parse(me.now) - Date.now();
   own = await q(db.rpc('profile',{pid:me.id}));
+  cards = await q(db.from('cards').select('*').order('name'));
 }
 function stock(at, cap){ const wait = Math.max(0, Date.parse(at) - Date.now() - skew);
   const n = Math.floor((cap*12*H - wait)/(12*H)), next = wait % (12*H) || (wait ? 12*H : 0);
@@ -261,8 +263,8 @@ function home(){
   return [pack, el('p','',why), row(btn(`Use 1 hourglass (${me.hg})`, spend('pack'), !me.hg || full),
     ...(!ready && need ? [btn(`Get a pack now (${need} hourglasses)`, async () => { await q(db.rpc('rush_pack')); await show(); }, me.hg < need)] : []),
     btn('Offering rates', () => { $('box').replaceChildren(
-      el('p','','Rarity per card: ⚙ 60%, ⚙⚙ 25%, ⚙⚙⚙ 12%, 👑 3%'),
-      el('p','','Reverse holo 12%, Holo 7% and Shiny 3.5% roll separately, so they can stack. Art: Full art 1.8%, Gold 0.5%, Signature 0.2%'),
+      el('p','','Rarity per card: ⚙ 70%, ⚙⚙ 21%, ⚙⚙⚙ 7.5%, 👑 1.5%'),
+      el('p','','Reverse holo 8%, Holo 4% and Shiny 1.5% roll separately, so they can stack. Art: Full art 0.8%, Gold 0.25%, Signature 0.1%'),
       el('p','','0.05% of packs are lucky packs: all ⚙⚙⚙ or better with special finishes. Guaranteed ⚙⚙⚙ after 9 packs without one. Empty rarities fall back to other cards.'),
       btn('Close', () => $('box').close())); $('box').showModal(); }))];
 }
@@ -279,7 +281,7 @@ const RATE = {legendary:3, epic:12, rare:25, common:60}, RANK = {legendary:0, ep
 let rarestFirst = false;
 function guide(){
   $('box').replaceChildren(el('h3','','Rarity guide, rarest first'), ...Object.keys(RATE).flatMap(k => {
-    const n = cards.filter(c => (c.rarity || 'common') === k).length, line = el('p','tier ' + k, `${SYM[k]} ${k.toUpperCase()}: ${n} cards`);
+    const n = pub().filter(c => (c.rarity || 'common') === k).length, line = el('p','tier ' + k, `${SYM[k]} ${k.toUpperCase()}: ${n} cards`);
     return n ? [line, el('small','',`${RATE[k]}% of pulls, about ${(RATE[k]/n).toFixed(2)}% for any one of them`)] : [];
   }), row(btn('Close', () => $('box').close())));
   $('box').showModal();
@@ -294,7 +296,7 @@ function binder(){
     const d = el('button','card locked'); d.append(el('div','art','?'), el('b','',SYM[c.rarity || 'common'])); d.onclick = () => zoom(c,'normal'); return [d];
   });
   const fav = me.favorites.map(id => tile(card(id), own.find(o => o.card_id === id)?.finish));
-  return [el('h2','',`${got.size} of ${cards.length} collected`), row(btn('Rarity guide', guide), btn(rarestFirst ? 'Sort by number' : 'Sort rarest first', () => { rarestFirst = !rarestFirst; return show(); })), ...(fav.length ? [el('h3','','Showcase'), row(...fav)] : []),
+  return [el('h2','',`${pub().filter(c => got.has(c.id)).length} of ${pub().length} collected`), row(btn('Rarity guide', guide), btn(rarestFirst ? 'Sort by number' : 'Sort rarest first', () => { rarestFirst = !rarestFirst; return show(); })), ...(fav.length ? [el('h3','','Showcase'), row(...fav)] : []),
     row(...['all','owned','missing'].map(f => btn(f[0].toUpperCase() + f.slice(1), () => { filter = f; return show(); }, f === filter))), row(...list)];
 }
 function missions(){
@@ -339,7 +341,7 @@ function shop(){
   const got = new Set(own.map(o => o.card_id)).size;
   return [el('h2','',`Shop: ${plural(me.tickets,'ticket')}`), row(btn('Claim daily gift', rpc('reward',{kind:'daily'}), me.login_day === me.day),
     btn('1 ticket: 2 pack hourglasses', rpc('reward',{kind:'buy_hg'}), !me.tickets), btn('1 ticket: 2 wonder hourglasses', rpc('reward',{kind:'buy_whg'}), !me.tickets)),
-    el('h3','','Collection milestones: 12 pack hourglasses each'), row(...[5,10,25,cards.length].map(n =>
+    el('h3','','Collection milestones: 12 pack hourglasses each'), row(...[5,10,25,pub().length].map(n =>
       btn(`${n} cards`, rpc('reward',{kind:'milestone',n}), got < n || me.milestones.includes(n))))];
 }
 const ITEMS = {tape:'Duct tape: heal 30', battery:'Fresh battery: +20 damage', bumper:'Bumpers: block 30 next hit', wrench:'Big wrench: +10 damage'};
@@ -374,7 +376,7 @@ const go = (text, t) => btn(text, () => { tab = t; return show(); });
 async function lobby(){
   const [all, offers, fights] = await Promise.all(['members','my_trades','my_battles'].map(f => q(db.rpc(f))));
   const got = new Set(own.map(o => o.card_id)), [pack, why, actions] = home();
-  const day = Math.floor(Date.now() / 864e5), pick = n => cards[(day + n) % cards.length];
+  const day = Math.floor(Date.now() / 864e5), pick = n => pub()[(day + n) % pub().length];
   const side = n => cardEl(pick(n), got.has(pick(n).id) ? 'holo' : 'normal');
   const hero = el('div','hero'); hero.append(side(7), pack, side(19));
   const incoming = offers.filter(t => t.to_id === me.id).length;
@@ -382,8 +384,8 @@ async function lobby(){
   const top = [...all].sort((a,b) => b.total - a.total).slice(0,5);
   const dash = el('div','dash');
   dash.append(
-    panel('Your collection', bar('All cards', got.size, cards.length),
-      ...Object.keys(SYM).map(k => [k, cards.filter(c => (c.rarity || 'common') === k)]).filter(([,l]) => l.length)
+    panel('Your collection', bar('All cards', pub().filter(c => got.has(c.id)).length, pub().length),
+      ...Object.keys(SYM).map(k => [k, pub().filter(c => (c.rarity || 'common') === k)]).filter(([,l]) => l.length)
         .map(([k,l]) => bar(SYM[k], l.filter(c => got.has(c.id)).length, l.length)), go('Open card dex','binder')),
     panel('Today', bar('Packs opened', me.opened, 2), bar('Wonder picks', me.wondered, 1), go('Missions','missions'), go('Wonder pick','wonder'), go('Daily gift','shop')),
     panel('Waiting for you', el('p','',`${incoming} trade offer${incoming === 1 ? '' : 's'}`), go('Trades','trades'),
