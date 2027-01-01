@@ -89,6 +89,16 @@ dialog{max-width:min(92vw,420px);color:var(--ink);text-align:center;background:#
 .quake{animation:quake .45s}@keyframes quake{20%,60%{transform:translate(-9px,5px)}40%,80%{transform:translate(9px,-5px)}}
 .note{position:absolute;bottom:9%;left:0;right:0;z-index:4;pointer-events:none}.stage .skip{position:absolute;bottom:12px;right:12px;z-index:5}
 @media(prefers-reduced-motion:reduce){.rays,.stage canvas{display:none}}
+/* competition field: carpet, alliance walls, tape lines */
+.field{margin:8px -8px;padding:6px;border-radius:12px;background:linear-gradient(#fff1 2px,transparent 2px) 0 0/100% 44px,linear-gradient(90deg,#fff1 2px,transparent 2px) 0 0/44px 100%,#3b4150}
+.half{border:0 solid;padding:2px}.half.red{border-top:10px solid #e0313f}.half.blue{border-bottom:10px solid #2468e8}
+.half .grid{gap:6px;padding:4px;flex-wrap:nowrap;align-items:flex-start}
+.bot{display:flex;flex-direction:column;align-items:center;width:31%;max-width:110px;font-size:12px;min-width:0}.bot.lead{max-width:150px;width:46%}
+.bot .card{width:100%;height:auto;aspect-ratio:164/236}.bot button{font-size:12px;min-height:32px;margin:2px;padding:2px 8px}
+.empty{width:31%;max-width:110px;aspect-ratio:164/236;display:grid;place-items:center;border:2px dashed #fff5;border-radius:10px}
+.orb{display:inline-block;width:14px;height:14px;margin:1px;border-radius:50%;border:2px solid #000a;vertical-align:middle}
+.turn{margin:4px;padding:4px;border-block:4px solid #fff;font:900 24px var(--head)}.score,.zone{margin:4px;font-weight:700}
+.half p.score{color:#fff}
 </style></head><body>
 <header><h1 aria-label="Sim-City 3464 card packs"><b>3464</b><span>Sim-City card packs</span></h1><p id="msg" role="status">Loading…</p></header>
 <div id="out" hidden><button id="login">Sign in with Google</button></div>
@@ -371,28 +381,161 @@ function moves(g, mine){
       btn(`${c.b || 'Big move'}: ${c.atk + (c.fx === 'power' ? 30 : 20)}${ready ? '' : ' (not ready)'}`, use(true), !ready)),
     el('small','',`Big move effect: ${EFFECT[c.fx || 'power']}. Weakness adds 20.`)];
 }
+const HUE = {Spark:'#ffd21f',Metal:'#c3ccd9',Torque:'#ff7a2f',Design:'#4fd1ff',Funding:'#4ee07a',Code:'#b77bff',Leader:'#ff6fa8'};
+const TRAINER = {tape:'Duct tape: heal 20',wrench:'Big wrench: +10 damage',bumper:'Bumpers: block 30',battery:'Fresh battery: +1 energy',coach:'Mentor talk: +20 damage (supporter)'};
+const orb = e => { const d = el('i','orb'); d.style.background = HUE[e]; d.title = e + ' energy'; return d; };
+function arena(g, foe, name){
+  const S = g.state, mine = S[me.id], them = S[foe], my = g.turn === me.id;
+  const act = (kind, x = 0, item = null) => async () => { if (g.local) local(kind, x, item); else await q(db.rpc('act',{b:g.id, kind, x, item})); await show(); };
+  const evoOf = f => cards.find(c => c.evolves_from === f.id && own.some(o => o.card_id === c.id));
+  const unit = (f, slot, ours) => {
+    if (!f) return el('div','empty','Empty');
+    const d = el('div', slot < 0 ? 'bot lead' : 'bot'), c = (ours && f.evo && evoOf(f)) || card(f.id), en = el('div','');
+    en.append(...f.en.map(orb));
+    d.append(el('b','',short(c.name) + (f.evo ? ' (evolved)' : '')), cardEl(c), el('span','',`HP ${f.hp}/${f.max}${f.st ? ', ' + f.st : ''}`), en);
+    if (ours && my){
+      if (mine.zone) d.append(btn('Attach energy', act('energy',slot)));
+      if (!f.evo && evoOf(f) && S.t > 2 && f.born < S.t) d.append(btn('Evolve', act('evolve',slot)));
+      if (slot >= 0 && !mine.ret && mine.a.en.length >= (mine.a.max >= 120 ? 2 : 1)) d.append(btn('Swap in', act('retreat',slot)));
+    }
+    return d;
+  };
+  const half = (p, ours) => {
+    const h = el('div', ours ? 'half blue' : 'half red'), bench = row(...[0,1,2].map(i => unit(p.bench[i], i, ours))), front = row(unit(p.a, -1, ours));
+    const tag = el('p','score',`${ours ? 'You' : name}: ${p.pts} of 3 points${p.shield ? ', bumpers up' : ''}`);
+    h.append(...(ours ? [front, bench, tag] : [tag, bench, front])); return h;
+  };
+  const field = el('div','field'); field.append(half(them,false), el('p','turn', my ? 'Your turn' : `${name}’s turn`), el('p','score', S.flip || ''), half(mine,true));
+  if (my){
+    const a = mine.a, zone = el('p','zone','Energy zone: ');
+    zone.append(mine.zone ? orb(mine.zone) : 'used', ' next: ', orb(mine.next));
+    const big = a.en.length >= 3 && a.en.includes(a.el) && !mine.nobig;
+    field.append(zone,
+      row(btn(`${a.q}: ${a.atk} (1 energy)`, act('attack',0), !a.en.length || a.st === 'Jammed'), btn(`${a.b}: ${a.atk + (a.fx === 'power' ? 30 : 20)} (3, one ${a.el})`, act('attack',1), !big || a.st === 'Jammed'), btn('End turn', act('end'))),
+      row(...mine.hand.map((f,i) => btn(`Bench ${short(card(f.id).name)}`, act('bench',i), mine.bench.length >= 3))),
+      row(...mine.items.map(i => btn(TRAINER[i], act('item',0,i), i === 'coach' ? mine.sup : mine.noitem))));
+  }
+  field.append(btn('Forfeit', g.local ? () => { solo = null; return show(); } : rpc('quit_battle',{b:g.id}))); return field;
+}
+// solo practice runs only in the browser: no rewards, so nothing to cheat
+let solo = null;
+const any = a => a[Math.floor(Math.random()*a.length)];
+const shuffle = a => a.map(x => [Math.random(), x]).sort((p,r) => p[0]-r[0]).map(p => p[1]);
+function fighterOf(c){ const hp = {legendary:120, epic:100, rare:80}[c.rarity] || 60;
+  return {id:c.id, hp, max:hp, atk:hp/2-10, el:c.elem || 'Leader', q:c.quick || 'Pep Talk', b:c.big || 'Drive Team Call', fx:c.fx || 'power', en:[], born:0}; }
+function squad(ids){ const f = shuffle(ids).map(id => fighterOf(card(id)));
+  return {a:f[0], bench:[], hand:f.slice(1,3), pile:f.slice(3), items:[], types:[...new Set(f.map(x => x.el))], next:f[0].el, zone:null, pts:0}; }
+function startTurn(p, energy){
+  if (p.a.st === 'Short circuit'){ p.a.hp = Math.max(10, p.a.hp-10); if (Math.random() < .5) delete p.a.st; }
+  if (p.pile.length) p.hand.push(p.pile.shift());
+  if (p.items.length < 5) p.items.push(any(Object.keys(TRAINER)));
+  Object.assign(p, {zone: energy ? p.next : null, next:any(p.types), sup:false, ret:false, boost:0});
+}
+function startSolo(){
+  const ids = me.deck.length === 5 ? me.deck : shuffle(pub()).slice(0,5).map(c => c.id);
+  const mine = squad(ids), bot = squad(shuffle(pub()).slice(0,5).map(c => c.id)); startTurn(mine, false);
+  solo = {local:true, status:'active', turn:me.id, state:{t:1, [me.id]:mine, bot}}; return show();
+}
+function hit(p, o, big){
+  const f = p.a, g = o.a, fx = big ? f.fx : null;
+  let d = f.atk + p.boost + (big ? (fx === 'power' ? 30 : 20) : 0);
+  if (RING[(RING.indexOf(f.el)+1) % 6] === g.el && RING.includes(f.el)) d += 20;
+  if (fx === 'gear' && g.hp < g.max) d += 20;
+  if (fx === 'heal') f.hp = Math.min(f.max, f.hp+20);
+  if (fx === 'grant' && p.items.length < 5) p.items.push('tape');
+  if (fx === 'brownout') o.noitem = true;
+  if (fx === 'loop') o.nobig = true;
+  if (o.shield && fx !== 'pierce'){ d = Math.max(0, d-30); o.shield = false; }
+  if (big){ const heads = Math.random() < .5; solo.state.flip = heads ? 'Coin flip: heads, status applied' : 'Coin flip: tails';
+    if (heads) g.st = fx === 'brownout' || fx === 'loop' ? 'Jammed' : 'Short circuit'; }
+  g.hp -= d;
+  if (g.hp > 0) return;
+  p.pts += g.max >= 120 ? 2 : 1;
+  const over = p.pts >= 3 || !o.bench.length; o.a = o.bench.shift() || null;
+  if (over){ solo.over = p === solo.state.bot ? 'The bot won.' : 'You won!'; }
+}
+function local(kind, x, item){
+  const S = solo.state, p = S[me.id], o = S.bot, f = x < 0 ? p.a : p.bench[x];
+  if (kind === 'bench'){ if (p.bench.length < 3) p.bench.push({...p.hand.splice(x,1)[0], born:S.t}); }
+  else if (kind === 'energy'){ f.en.push(p.zone); p.zone = null; }
+  else if (kind === 'evolve') Object.assign(f, {evo:true, hp:f.hp+40, max:f.max+40, atk:f.atk+10});
+  else if (kind === 'retreat'){ p.a.en.splice(0, p.a.max >= 120 ? 2 : 1); delete p.a.st; p.bench[x] = p.a; p.a = f; p.ret = true; }
+  else if (kind === 'item'){
+    if (item === 'coach'){ p.sup = true; p.boost += 20; } else if (item === 'wrench') p.boost += 10;
+    else if (item === 'tape') p.a.hp = Math.min(p.a.max, p.a.hp+20); else if (item === 'battery') p.a.en.push(p.a.el); else p.shield = true;
+    p.items.splice(p.items.indexOf(item), 1);
+  } else {
+    if (kind === 'attack') hit(p, o, x === 1);
+    if (p.a.st === 'Jammed') delete p.a.st;
+    p.noitem = p.nobig = false; p.zone = null;
+    if (solo.over) return;
+    startTurn(o, true);
+    if (o.hand.length && o.bench.length < 3) o.bench.push(o.hand.shift());
+    o.a.en.push(o.zone); o.zone = null;
+    const big = o.a.en.length >= 3 && o.a.en.includes(o.a.el) && !o.nobig;
+    if (o.a.st === 'Jammed') delete o.a.st; else hit(o, p, big);
+    o.noitem = o.nobig = false; S.t += 2;
+    if (!solo.over) startTurn(p, true);
+  }
+}
+function practice(){
+  if (!solo) return row(btn('Practice against the bot', startSolo));
+  if (solo.over) return row(el('h3','',solo.over), btn('Play again', startSolo), btn('Close', () => { solo = null; return show(); }));
+  return arena(solo, 'bot', 'Bot');
+}
+// drag the box to move it, drag its gold corner to resize; the result is always 2:3
+async function cropper(blob, save){
+  const img = await createImageBitmap(blob), k = Math.min(1, 900/Math.max(img.width, img.height));
+  const cv = el('canvas',''), c = cv.getContext('2d'); cv.width = img.width*k; cv.height = img.height*k;
+  cv.style.cssText = 'max-width:100%;max-height:60vh;touch-action:none;cursor:move'; cv.setAttribute('aria-label','Crop box. Drag to move, drag the corner to resize, or use arrow keys and plus or minus.');
+  let w = Math.min(cv.width, cv.height*2/3), x = (cv.width-w)/2, y = (cv.height-w*1.5)/2, drag = null;
+  const draw = () => {
+    w = Math.max(60, Math.min(w, cv.width, cv.height/1.5)); x = Math.max(0, Math.min(x, cv.width-w)); y = Math.max(0, Math.min(y, cv.height-w*1.5));
+    c.drawImage(img, 0, 0, cv.width, cv.height); c.fillStyle = '#000a'; c.beginPath(); c.rect(0,0,cv.width,cv.height); c.rect(x,y,w,w*1.5); c.fill('evenodd');
+    const r = cv.width/(cv.clientWidth || cv.width); c.strokeStyle = c.fillStyle = '#ffc62e'; c.lineWidth = 2*r; c.strokeRect(x,y,w,w*1.5); c.fillRect(x+w-14*r, y+w*1.5-14*r, 14*r, 14*r);
+  };
+  const at = e => { const b = cv.getBoundingClientRect(); return [(e.clientX-b.left)*cv.width/b.width, (e.clientY-b.top)*cv.height/b.height]; };
+  cv.onpointerdown = e => { const [px,py] = at(e), grab = 30*cv.width/cv.clientWidth;
+    drag = {size: Math.abs(px-x-w) < grab && Math.abs(py-y-w*1.5) < grab, dx:px-x, dy:py-y}; cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = e => { if (!drag) return; const [px,py] = at(e);
+    if (drag.size) w = Math.min(Math.max(px-x, (py-y)/1.5), cv.width-x, (cv.height-y)/1.5); else { x = px-drag.dx; y = py-drag.dy; } draw(); };
+  cv.onpointerup = cv.onpointercancel = () => drag = null;
+  cv.tabIndex = 0; cv.onkeydown = e => { const m = {ArrowLeft:[-10,0,0],ArrowRight:[10,0,0],ArrowUp:[0,-10,0],ArrowDown:[0,10,0],'+':[0,0,10],'-':[0,0,-10]}[e.key];
+    if (m){ e.preventDefault(); x += m[0]; y += m[1]; w += m[2]; draw(); } };
+  $('box').replaceChildren(cv, row(btn('Save to card', async () => {
+    const out = el('canvas',''); out.width = 600; out.height = 900; out.getContext('2d').drawImage(img, x/k, y/k, w/k, w*1.5/k, 0, 0, 600, 900);
+    await save(await new Promise(r => out.toBlob(r, 'image/webp', .9))); $('box').close(); await show();
+  }), btn('Cancel', () => $('box').close()))); $('box').showModal(); draw();
+}
+function deckBuilder(have){
+  const max = k => Math.min(2, typeof k === 'number' ? own.filter(o => o.card_id === k).reduce((n,o) => n+o.qty, 0)
+    : ['tape','wrench','bumper'].includes(k) ? 2 : have.find(t => t.kind === k)?.qty || 0);
+  const chip = (k, label) => { const n = picks.filter(x => x === k).length;
+    return btn(`${label} ${n}/${max(k)}`, () => { if (n < max(k) && picks.length < 20) picks.push(k); else picks = picks.filter(x => x !== k); return show(); }, !max(k)); };
+  const ids = picks.filter(x => typeof x === 'number');
+  return [el('h3','',`Your deck: ${picks.length} of 20`), el('p','','Tap to add a copy, tap again past the limit to remove. At least 5 robots. Every pack also gives a trainer.'),
+    row(btn('Save deck', rpc('set_deck20',{ids, items:picks.filter(x => typeof x === 'string')}), picks.length !== 20 || ids.length < 5), btn('Clear', () => { picks = []; return show(); })),
+    row(...Object.keys(TRAINER).map(k => chip(k, TRAINER[k].split(':')[0]))),
+    row(...[...new Set(own.map(o => o.card_id))].filter(id => !card(id).secret).map(id => chip(id, short(card(id).name))))];
+}
 async function battle(){
   const list = await q(db.rpc('my_battles')), all = await q(db.rpc('members'));
-  picks ||= [...me.deck];
-  const owned = [...new Set(own.map(o => o.card_id))];
+  picks ||= [...(me.deck_cards || []), ...(me.deck_items || [])];
+  const have = await q(db.from('trainers').select('kind,qty'));
   const who = el('select',''), last = document.querySelector('#view select')?.value; who.append(...all.filter(m => m.id !== me.id).map(m => new Option(m.name, m.id))); if (last) who.value = last;
   const side = (s, title) => { const c = s.cards[0]; return row(el('b','',`${title}: ${plural(s.cards.length,'card')} left${s.shield ? ', shielded' : ''}`),
     cardEl(card(c.id)), el('p','',`HP ${c.hp}/${c.max}. ${elemText(c.el || 'Leader')}`)); };
   const games = list.map(g => {
     const first = g.p1 === me.id, foe = first ? g.p2 : g.p1, name = first ? g.n2 : g.n1, box = el('div','');
     box.append(el('h3','',`Battle with ${name}`));
-    if (g.status === 'invite') box.append(row(first ? el('p','','Waiting for them to accept') : btn('Accept', rpc('accept_battle',{b:g.id})), btn('Cancel', rpc('quit_battle',{b:g.id}))));
+    if (g.status === 'invite') box.append(row(first ? el('p','','Waiting for them to accept') : btn('Accept', rpc('accept_v2',{b:g.id})), btn('Cancel', rpc('quit_battle',{b:g.id}))));
     else if (g.status === 'done') box.append(el('p','', !g.winner ? 'Cancelled' : g.winner === me.id ? 'You won' : 'You lost'));
-    else { const mine = g.state[me.id];
-      box.append(side(g.state[foe], name), side(mine, 'You'), el('p','', g.turn === me.id ? 'Your turn' : 'Their turn'));
-      if (g.turn === me.id) box.append(...moves(g, mine));
-      box.append(btn('Forfeit', rpc('quit_battle',{b:g.id}))); }
+    else if (g.state.v !== 2) box.append(el('p','','This battle uses the old rules. Forfeit it and start a new one.'), btn('Forfeit', rpc('quit_battle',{b:g.id})));
+    else box.append(arena(g, foe, name));
     return box;
   });
-  return [el('h2','','Battle'), row(who, btn('Challenge', () => rpc('challenge',{pid:who.value})(), !who.value)), ...(games.length ? games : [row(panel('No battles yet', el('p','','Save a 5-card deck below, pick a player and press Challenge.')))]),
-    el('h3','',`Your deck: ${picks.length} of 5 picked`), row(btn('Save deck', rpc('set_deck',{ids:picks}), picks.length !== 5)),
-    row(...owned.map(id => btn(`${picks.includes(id) ? '✓ ' : ''}${short(card(id).name)}`, () => {
-      picks = picks.includes(id) ? picks.filter(x => x !== id) : [...picks, id].slice(-5); return show(); })))];
+  return [el('h2','','Battle'), practice(), row(who, btn('Challenge', () => rpc('challenge',{pid:who.value})(), !who.value)), ...(games.length ? games : [row(panel('No battles yet', el('p','','Save a 5-card deck below, pick a player and press Challenge.')))]),
+    ...deckBuilder(have)];
 }
 setInterval(() => { if (me && tab === 'battle' && !document.hidden && document.activeElement?.tagName !== 'SELECT') show(); }, 8000);
 const panel = (title, ...x) => { const d = el('div','panel'); d.append(el('h3','',title), ...x); return d; };
@@ -454,12 +597,30 @@ function info(){
   return [el('h2','','Info and requests'), panel('Send a request', el('p','','Ask for a card photo, a fix or a new feature. Only the site owner can read these. You can send 5 a day.'),
     kind, msg, el('p','','Photo (optional). Only send photos you have permission to share.'), file, row(send), status)];
 }
+async function admin(){
+  const list = await q(db.rpc('admin_requests')), all = await q(db.rpc('admin_cards'));
+  const pick = el('select',''); pick.setAttribute('aria-label','Card to photograph'); pick.append(...all.map(c => new Option(c.name, c.id)));
+  const crop = blob => { const id = +pick.value; return cropper(blob, async out => {
+    const path = `${id}_${Date.now()}.${out.type.split('/')[1]}`; await q(db.storage.from('cards').upload(path, out));
+    await q(db.rpc('admin_cards',{card:id, url:db.storage.from('cards').getPublicUrl(path).data.publicUrl})); }); };
+  const file = el('input',''); file.type = 'file'; file.accept = 'image/*'; file.setAttribute('aria-label','Photo to crop');
+  file.onchange = () => { if (file.files[0]) crop(file.files[0]); file.value = ''; };
+  return [el('h2','','Card photos'), panel('Pick a card, then a photo', pick, file), el('h2','','Player requests'), ...(list.length ? [] : [el('p','','No open requests.')]), ...list.map(r => {
+    const p = panel(`${r.kind} from ${r.name}`, el('p','',r.message), el('small','',new Date(r.created_at).toLocaleString()));
+    p.append(row(...(r.photo_path ? [btn('View photo', async () => { const {signedUrl} = await q(db.storage.from('requests').createSignedUrl(r.photo_path, 300));
+      const img = el('img',''); img.src = signedUrl; img.alt = 'Request photo'; img.style.maxWidth = '100%';
+      $('box').replaceChildren(img, btn('Close', () => $('box').close())); $('box').showModal(); })] : []),
+      ...(r.photo_path ? [btn('Crop for the card picked above', async () => crop(await q(db.storage.from('requests').download(r.photo_path))))] : []),
+      btn('Mark done', async () => { await q(db.rpc('admin_requests',{finish:r.id})); await show(); })));
+    return p; })];
+}
 const GROUPS = {home:['home','wonder'], binder:['binder'], team:['team','trades'], battle:['battle','tree'], missions:['missions','shop'], info:['info']};
-const LABEL = {home:'Packs', wonder:'Wonder pick', team:'Players', trades:'Trades', battle:'Battle', tree:'Treehouse', missions:'Missions', shop:'Shop'};
+const LABEL = {home:'Packs', wonder:'Wonder pick', team:'Players', trades:'Trades', battle:'Battle', tree:'Treehouse', missions:'Missions', shop:'Shop', info:'Requests', admin:'Admin'};
 async function show(){
-  const group = Object.values(GROUPS).find(g => g.includes(tab));
+  const group = Object.values(GROUPS).find(g => g.includes(tab)) || GROUPS.info;
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === group[0] ? 'page' : 'false'));
-  $('sub').replaceChildren(...(group.length > 1 ? group.map(t => { const x = go(LABEL[t], t); x.setAttribute('aria-pressed', t === tab); return x; }) : [])); await load(); header(); $('view').replaceChildren(...await {home:lobby,wonder,binder,missions,team,trades,shop,battle,tree,info}[tab]()); }
+  await load(); const subs = group[0] === 'info' && me.is_admin ? ['info','admin'] : group;
+  $('sub').replaceChildren(...(subs.length > 1 ? subs.map(t => { const x = go(LABEL[t], t); x.setAttribute('aria-pressed', t === tab); return x; }) : [])); header(); $('view').replaceChildren(...await {home:lobby,wonder,binder,missions,team,trades,shop,battle,tree,info,admin}[tab]()); }
 async function start(){
   const {data:{session}} = await db.auth.getSession();
   $('out').hidden = !!session; $('logout').hidden = !session;
