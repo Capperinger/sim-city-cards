@@ -45,9 +45,10 @@ background:linear-gradient(115deg,transparent 40%,#ffffff55 50%,transparent 60%)
 #view>div:not(.grid):not(.piles):not(.luck):not(.dash):not(.hero){max-width:760px;margin:12px auto}.panel .card{margin:auto}
 progress{width:100%;height:10px;accent-color:var(--gold)}
 .piles{display:grid;grid-template-columns:repeat(3,minmax(0,110px));gap:10px;justify-content:center}.pile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}.pile b{display:block;font-size:30px}.pile .red{color:#ff6b7d}.pile button{width:100%;margin:2px 0;padding:4px}
-nav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:20;max-width:620px;margin:auto;display:grid;grid-template-columns:repeat(5,1fr);padding:5px;background:#0b1640e6;backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:28px;box-shadow:0 8px 30px #000b}
+nav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:20;max-width:620px;margin:auto;display:grid;grid-template-columns:repeat(6,1fr);padding:5px;background:#0b1640e6;backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:28px;box-shadow:0 8px 30px #000b}
 nav button{margin:0;padding:4px 0;min-width:0;min-height:58px;font-size:14px;border:0;border-radius:22px;background:none;box-shadow:none}
-nav button:before{display:block;font-size:22px;line-height:1.2}[data-tab=home]:before{content:'🏠'}[data-tab=binder]:before{content:'🃏'}[data-tab=team]:before{content:'👥'}[data-tab=battle]:before{content:'⚔️'}[data-tab=missions]:before{content:'🎯'}
+nav button:before{display:block;font-size:22px;line-height:1.2}[data-tab=home]:before{content:'🏠'}[data-tab=binder]:before{content:'🃏'}[data-tab=team]:before{content:'👥'}[data-tab=battle]:before{content:'⚔️'}[data-tab=missions]:before{content:'🎯'}[data-tab=info]:before{content:'ℹ️'}
+textarea{display:block;width:100%;min-height:110px;margin:8px 0;padding:10px;font:inherit;color:var(--ink);background:#0a1233;border:1px solid #ffc62e88;border-radius:14px}
 nav button[aria-current=page],#sub button[aria-pressed=true],.grid button:disabled[data-on]{background:linear-gradient(#ffd966,#ffb300);color:#111a3d}
 #sub{display:flex;justify-content:center;padding-top:8px}
 #out,#join{padding:60px 12px}#logout{display:block;margin:8px 8px 0 auto;min-height:30px;padding:2px 12px;font-size:12px}
@@ -93,7 +94,7 @@ dialog{max-width:min(92vw,420px);color:var(--ink);text-align:center;background:#
 <div id="out" hidden><button id="login">Sign in with Google</button></div>
 <button id="logout">Sign out</button><div id="join" hidden><input id="code" placeholder="Invite code" aria-label="Invite code"><button id="joinBtn">Join team</button></div>
 <main id="game" hidden><div id="sub"></div><section id="view"></section>
-<nav><button data-tab="home">Home</button><button data-tab="binder">Cards</button><button data-tab="team">Social</button><button data-tab="battle">Play</button><button data-tab="missions">Menu</button></nav></main>
+<nav><button data-tab="home">Home</button><button data-tab="binder">Cards</button><button data-tab="team">Social</button><button data-tab="battle">Play</button><button data-tab="missions">Menu</button><button data-tab="info">Info</button></nav></main>
 <dialog id="box"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -108,6 +109,7 @@ const SYM = {common:'⚙',rare:'⚙⚙',epic:'⚙⚙⚙',legendary:'👑'}, COST
 let cards = [], own = [], me, skew = 0, tab = 'home', filter = 'all';
 // "Maxwell Miller" shows as "Maxwell Mi.", lengthened only if two people would match
 function short(name){
+  if (name.endsWith('.')) return name; // already abbreviated
   const [f, l=''] = name.split(' ');
   let n = 1;
   while (n < l.length && cards.some(c => c.name !== name && c.name.startsWith(f+' '+l.slice(0,n)))) n++;
@@ -124,7 +126,7 @@ function cardEl(c, finish='normal', qty, flairs=[]){
   const art = el('div','art', c.photo_url ? '' : c.name.split(' ').map(w => w[0]).join(''));
   if (c.photo_url) art.style.backgroundImage = `url("${encodeURI(c.photo_url)}")`;
   d.append(art, el('b','',short(c.name)), el('small','',`No. ${String(c.id).padStart(3,'0')}`),
-    el('small','', (c.subteam || 'Subteam TBD') + (c.is_leader ? ', team leader' : '')),
+    el('small','', c.evolves_from && card(c.evolves_from) ? `Evolves from ${short(card(c.evolves_from).name)}` : (c.subteam || 'Subteam TBD') + (c.is_leader ? ', team leader' : '')),
     el('small','', `${c.secret ? '🤫 Secret' : SYM[rar] + ' ' + rar[0].toUpperCase() + rar.slice(1)}, ${finName(finish)}${qty > 1 ? ' ×'+qty : ''}`));
   fx.forEach(x => { d.classList.add('s-'+x); d.append(el('i','ov ov-'+x)); });
   d.onpointermove = e => { const b = d.getBoundingClientRect(), x = (e.clientX-b.left)/b.width, y = (e.clientY-b.top)/b.height;
@@ -432,12 +434,32 @@ async function tree(args = {}){
   return [el('h2','','Treehouse'), el('p','', g.status === 'won' ? 'You cleared the treehouse!' : g.status === 'lost' ? 'The deck ran out. Try again.' : `${g.left} cards left. Aces are high and ties don’t count.`),
     grid, row(btn('New game', move({fresh:true}))), el('p','','Play as often as you like. Your first win each day earns a bonus pack.')];
 }
-const GROUPS = {home:['home','wonder'], binder:['binder'], team:['team','trades'], battle:['battle','tree'], missions:['missions','shop']};
+function info(){
+  const kind = el('select',''), msg = el('textarea',''), file = el('input',''), status = el('p','');
+  kind.append(...['Image','Card fix','Idea','Bug','Other'].map(k => new Option(k === 'Image' ? 'Image request' : k, k))); kind.setAttribute('aria-label','Type of request');
+  msg.maxLength = 1000; msg.placeholder = 'What would you like? For an image, say which card it is for.'; msg.setAttribute('aria-label','Your request');
+  file.type = 'file'; file.accept = 'image/jpeg,image/png,image/webp'; file.setAttribute('aria-label','Photo (optional)');
+  status.setAttribute('role','status');
+  const send = btn('Send request', async () => {
+    const f = file.files[0]; let photo = null;
+    if (!msg.value.trim()) return status.textContent = 'Write your request first.';
+    if (f && f.size > 5 * 1024 * 1024) return status.textContent = 'Photos must be under 5 MB.';
+    status.textContent = 'Sending…';
+    try {
+      if (f){ photo = `${me.id}/${Date.now()}.${f.type.split('/')[1]}`; await q(db.storage.from('requests').upload(photo, f)); }
+      await q(db.rpc('send_request',{kind:kind.value, message:msg.value, photo}));
+    } catch (e) { return status.textContent = 'Not sent: ' + e.message; }
+    msg.value = ''; file.value = ''; status.textContent = 'Sent. Thank you!';
+  });
+  return [el('h2','','Info and requests'), panel('Send a request', el('p','','Ask for a card photo, a fix or a new feature. Only the site owner can read these. You can send 5 a day.'),
+    kind, msg, el('p','','Photo (optional). Only send photos you have permission to share.'), file, row(send), status)];
+}
+const GROUPS = {home:['home','wonder'], binder:['binder'], team:['team','trades'], battle:['battle','tree'], missions:['missions','shop'], info:['info']};
 const LABEL = {home:'Packs', wonder:'Wonder pick', team:'Players', trades:'Trades', battle:'Battle', tree:'Treehouse', missions:'Missions', shop:'Shop'};
 async function show(){
   const group = Object.values(GROUPS).find(g => g.includes(tab));
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === group[0] ? 'page' : 'false'));
-  $('sub').replaceChildren(...(group.length > 1 ? group.map(t => { const x = go(LABEL[t], t); x.setAttribute('aria-pressed', t === tab); return x; }) : [])); await load(); header(); $('view').replaceChildren(...await {home:lobby,wonder,binder,missions,team,trades,shop,battle,tree}[tab]()); }
+  $('sub').replaceChildren(...(group.length > 1 ? group.map(t => { const x = go(LABEL[t], t); x.setAttribute('aria-pressed', t === tab); return x; }) : [])); await load(); header(); $('view').replaceChildren(...await {home:lobby,wonder,binder,missions,team,trades,shop,battle,tree,info}[tab]()); }
 async function start(){
   const {data:{session}} = await db.auth.getSession();
   $('out').hidden = !!session; $('logout').hidden = !session;
