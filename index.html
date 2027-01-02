@@ -3,7 +3,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
 <title>Sim-City 3464 Card Packs</title>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Atkinson+Hyperlegible:wght@400;700&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#050a1f;--ink:#f4f6ff;--card:#131f4d;--navy:#0b1f4d;--gold:#ffc62e;--line:#ffffff1f;--head:'Big Shoulders Display','Arial Narrow',sans-serif}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -29,7 +29,7 @@ background:linear-gradient(170deg,#1b2a66,#0a1233) padding-box,linear-gradient(1
 .art{flex:1;display:grid;place-items:center;font:900 58px var(--head);text-shadow:0 4px 12px #000a;background:radial-gradient(circle at 50% 35%,var(--c),#0a1233 80%) center/cover}
 .card b{font-size:20px;line-height:1.1;padding:4px}.card small{font-size:11px;padding:0 3px 2px;color:#cbd5ff}
 .full .art,.fullart .art{position:absolute;inset:0;font-size:92px}.fullart b{margin-top:auto}.fullart b,.fullart small{position:relative;background:#0a1233cc}
-.signature b{font-family:cursive;font-size:21px;transform:rotate(-5deg);color:var(--gold)}
+.signature b{font-family:'Dancing Script',cursive;font-size:21px;transform:rotate(-5deg);color:var(--gold)}
 .card:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#ffffff30 50%,transparent 60%);background-size:250% 100%;background-position:var(--x,120%) 0}
 .gold:after{background-color:#ffb80033;mix-blend-mode:overlay}
 .card.back,.bigpack{color:var(--gold);font:900 56px var(--head);display:grid;place-content:center;background:repeating-conic-gradient(#ffc62e26 0 10deg,transparent 10deg 20deg) padding-box,linear-gradient(#0b1f4d,#0b1f4d) padding-box,linear-gradient(150deg,#fff3b0,#ffb800,#fff3b0) border-box}
@@ -314,20 +314,24 @@ function binder(){
     const d = el('button','card locked'); d.append(el('div','art','?'), el('b','',SYM[c.rarity || 'common'])); d.onclick = () => zoom(c,'normal'); return [d];
   });
   const fav = me.favorites.map(id => tile(card(id), own.find(o => o.card_id === id)?.finish));
-  return [el('h2','',`${pub().filter(c => got.has(c.id)).length} of ${pub().length} collected`), row(btn('Rarity guide', guide), btn(rarestFirst ? 'Sort by number' : 'Sort rarest first', () => { rarestFirst = !rarestFirst; return show(); })), ...(fav.length ? [el('h3','','Showcase'), row(...fav)] : []),
+  const wanted = me.wishes.filter(card).map(id => { const b = btn(short(card(id).name), () => zoom(card(id),'normal')); return b; });
+  return [el('h2','',`${pub().filter(c => got.has(c.id)).length} of ${pub().length} collected`), ...(wanted.length ? [el('h3','','Wishlist'), row(...wanted)] : []), row(btn('Rarity guide', guide), btn(rarestFirst ? 'Sort by number' : 'Sort rarest first', () => { rarestFirst = !rarestFirst; return show(); })), ...(fav.length ? [el('h3','','Showcase'), row(...fav)] : []),
     row(...['all','owned','missing'].map(f => btn(f[0].toUpperCase() + f.slice(1), () => { filter = f; return show(); }, f === filter))), row(...list)];
 }
 function missions(){
-  return [['open1','Open 1 pack',me.opened,1,'2 pack hourglasses'],['open2','Open 2 packs',me.opened,2,'2 pack hourglasses'],['wonder','Wonder pick once',me.wondered,1,'2 wonder hourglasses']]
+  return [['open1','Open 1 pack',me.opened,1,'2 pack hourglasses'],['open2','Open 2 packs',me.opened,2,'2 pack hourglasses'],['wonder','Wonder pick once',me.wondered,1,'2 wonder hourglasses'],['solo','Win a solo battle',me.solo_won.length,1,'2 pack hourglasses']]
     .map(([id,name,have,need,prize]) => { const done = me.claimed.includes(id); return row(el('p','',`${name} (${Math.min(have,need)}/${need}): ${prize}`),
-      btn(done ? 'Claimed' : 'Claim', async () => { await q(db.rpc('claim',{m:id})); await show(); }, done || have < need)); });
+      btn(done ? 'Claimed' : 'Claim', async () => { await q(db.rpc('claim',{m:id})); await show(); }, done || have < need)); }).concat(el('h3','','Subteam sets: 12 pack hourglasses each'), ...SETS.map(n => {
+      const all = inSet(n), have = all.filter(c => own.some(o => o.card_id === c.id)).length, done = me.sets.includes(n);
+      return row(bar(n, have, all.length), btn(done ? 'Claimed' : 'Claim', rpc('claim_set',{sub:n}), done || !all.length || have < all.length)); }));
 }
 const rpc = (f, a) => async () => { await q(db.rpc(f,a)); await show(); };
 const label = (c, f) => `${short(card(c).name)} (${finName(f)})`;
 async function team(){
-  const all = await q(db.rpc('members'));
+  const all = await q(db.rpc('members')), wants = await q(db.rpc('wishlists'));
   return [el('h2','','Player collections'), ...all.map(m => { const d = el('div','player'); d.append(el('b','',`${m.name}: ${plural(m.total,'card')}, ${plural(m.likes,'like')}`),
-    ...(m.favorites.length ? [row(...m.favorites.map(id => cardEl(card(id))))] : []), row(btn('View collection', () => visit(m)),
+    ...(m.favorites.length ? [row(...m.favorites.map(id => cardEl(card(id))))] : []),
+    ...(wants[m.id] ? [el('p','',`Wants: ${wants[m.id].filter(card).map(id => short(card(id).name) + (m.id !== me.id && own.some(o => o.card_id === id && o.qty > 1) ? ' (you have a spare)' : '')).join(', ')}`)] : []), row(btn('View collection', () => visit(m)),
     ...(m.id === me.id ? [] : [btn('Like', rpc('like_player',{pid:m.id}))]))); return d; })];
 }
 async function visit(m){
@@ -370,7 +374,8 @@ const EFFECT = {brownout:'no items for them next turn', loop:'blocks their next 
 const elemText = e => { const i = RING.indexOf(e); return i < 0 ? e + ', no weakness' : e + ', weak to ' + RING[(i + 5) % 6]; };
 const bonus = c => ({legendary:30, epic:20, rare:10}[c.rarity] || 0);
 const moveText = c => `${elemText(c.elem || 'Leader')}. ${c.quick || 'Pep Talk'}: ${20 + bonus(c)}. ${c.big || 'Drive Team Call'}: ${40 + bonus(c) + ((c.fx || 'power') === 'power' ? 10 : 0)}, ${EFFECT[c.fx || 'power']}.`;
-const plainZoom = zoom; zoom = (c, finish, qty) => { plainZoom(c, finish, qty); $('box').append(el('p','',moveText(c))); };
+const plainZoom = zoom; zoom = (c, finish, qty) => { plainZoom(c, finish, qty); $('box').append(el('p','',moveText(c)));
+  if (!c.secret) $('box').append(btn(me.wishes.includes(c.id) ? 'Remove from wishlist' : 'Add to wishlist', async () => { await q(db.rpc('wish',{c:c.id})); $('box').close(); await show(); })); };
 let held = null;
 function moves(g, mine){
   const c = mine.cards[0], ready = !mine.cool && !mine.nobig;
@@ -386,7 +391,7 @@ const TRAINER = {tape:'Duct tape: heal 20',wrench:'Big wrench: +10 damage',bumpe
 const orb = e => { const d = el('i','orb'); d.style.background = HUE[e]; d.title = e + ' energy'; return d; };
 function arena(g, foe, name){
   const S = g.state, mine = S[me.id], them = S[foe], my = g.turn === me.id;
-  const act = (kind, x = 0, item = null) => async () => { if (g.local) local(kind, x, item); else await q(db.rpc('act',{b:g.id, kind, x, item})); await show(); };
+  const act = (kind, x = 0, item = null) => rpc('act',{b:g.id, kind, x, item});
   const evoOf = f => cards.find(c => c.evolves_from === f.id && own.some(o => o.card_id === c.id));
   const unit = (f, slot, ours) => {
     if (!f) return el('div','empty','Empty');
@@ -415,73 +420,20 @@ function arena(g, foe, name){
       row(...mine.hand.map((f,i) => btn(`Bench ${short(card(f.id).name)}`, act('bench',i), mine.bench.length >= 3))),
       row(...mine.items.map(i => btn(TRAINER[i], act('item',0,i), i === 'coach' ? mine.sup : mine.noitem))));
   }
-  field.append(btn('Forfeit', g.local ? () => { solo = null; return show(); } : rpc('quit_battle',{b:g.id}))); return field;
+  field.append(btn('Forfeit', rpc('quit_battle',{b:g.id}))); return field;
 }
-// solo practice runs only in the browser: no rewards, so nothing to cheat
-let solo = null;
-const any = a => a[Math.floor(Math.random()*a.length)];
-const shuffle = a => a.map(x => [Math.random(), x]).sort((p,r) => p[0]-r[0]).map(p => p[1]);
-function fighterOf(c){ const hp = {legendary:120, epic:100, rare:80}[c.rarity] || 60;
-  return {id:c.id, hp, max:hp, atk:hp/2-10, el:c.elem || 'Leader', q:c.quick || 'Pep Talk', b:c.big || 'Drive Team Call', fx:c.fx || 'power', en:[], born:0}; }
-function squad(ids){ const f = shuffle(ids).map(id => fighterOf(card(id)));
-  return {a:f[0], bench:[], hand:f.slice(1,3), pile:f.slice(3), items:[], types:[...new Set(f.map(x => x.el))], next:f[0].el, zone:null, pts:0}; }
-function startTurn(p, energy){
-  if (p.a.st === 'Short circuit'){ p.a.hp = Math.max(10, p.a.hp-10); if (Math.random() < .5) delete p.a.st; }
-  if (p.pile.length) p.hand.push(p.pile.shift());
-  if (p.items.length < 5) p.items.push(any(Object.keys(TRAINER)));
-  Object.assign(p, {zone: energy ? p.next : null, next:any(p.types), sup:false, ret:false, boost:0});
-}
-function startSolo(){
-  const ids = me.deck.length === 5 ? me.deck : shuffle(pub()).slice(0,5).map(c => c.id);
-  const mine = squad(ids), bot = squad(shuffle(pub()).slice(0,5).map(c => c.id)); startTurn(mine, false);
-  solo = {local:true, status:'active', turn:me.id, state:{t:1, [me.id]:mine, bot}}; return show();
-}
-function hit(p, o, big){
-  const f = p.a, g = o.a, fx = big ? f.fx : null;
-  let d = f.atk + p.boost + (big ? (fx === 'power' ? 30 : 20) : 0);
-  if (RING[(RING.indexOf(f.el)+1) % 6] === g.el && RING.includes(f.el)) d += 20;
-  if (fx === 'gear' && g.hp < g.max) d += 20;
-  if (fx === 'heal') f.hp = Math.min(f.max, f.hp+20);
-  if (fx === 'grant' && p.items.length < 5) p.items.push('tape');
-  if (fx === 'brownout') o.noitem = true;
-  if (fx === 'loop') o.nobig = true;
-  if (o.shield && fx !== 'pierce'){ d = Math.max(0, d-30); o.shield = false; }
-  if (big){ const heads = Math.random() < .5; solo.state.flip = heads ? 'Coin flip: heads, status applied' : 'Coin flip: tails';
-    if (heads) g.st = fx === 'brownout' || fx === 'loop' ? 'Jammed' : 'Short circuit'; }
-  g.hp -= d;
-  if (g.hp > 0) return;
-  p.pts += g.max >= 120 ? 2 : 1;
-  const over = p.pts >= 3 || !o.bench.length; o.a = o.bench.shift() || null;
-  if (over){ solo.over = p === solo.state.bot ? 'The bot won.' : 'You won!'; }
-}
-function local(kind, x, item){
-  const S = solo.state, p = S[me.id], o = S.bot, f = x < 0 ? p.a : p.bench[x];
-  if (kind === 'bench'){ if (p.bench.length < 3) p.bench.push({...p.hand.splice(x,1)[0], born:S.t}); }
-  else if (kind === 'energy'){ f.en.push(p.zone); p.zone = null; }
-  else if (kind === 'evolve') Object.assign(f, {evo:true, hp:f.hp+40, max:f.max+40, atk:f.atk+10});
-  else if (kind === 'retreat'){ p.a.en.splice(0, p.a.max >= 120 ? 2 : 1); delete p.a.st; p.bench[x] = p.a; p.a = f; p.ret = true; }
-  else if (kind === 'item'){
-    if (item === 'coach'){ p.sup = true; p.boost += 20; } else if (item === 'wrench') p.boost += 10;
-    else if (item === 'tape') p.a.hp = Math.min(p.a.max, p.a.hp+20); else if (item === 'battery') p.a.en.push(p.a.el); else p.shield = true;
-    p.items.splice(p.items.indexOf(item), 1);
-  } else {
-    if (kind === 'attack') hit(p, o, x === 1);
-    if (p.a.st === 'Jammed') delete p.a.st;
-    p.noitem = p.nobig = false; p.zone = null;
-    if (solo.over) return;
-    startTurn(o, true);
-    if (o.hand.length && o.bench.length < 3) o.bench.push(o.hand.shift());
-    o.a.en.push(o.zone); o.zone = null;
-    const big = o.a.en.length >= 3 && o.a.en.includes(o.a.el) && !o.nobig;
-    if (o.a.st === 'Jammed') delete o.a.st; else hit(o, p, big);
-    o.noitem = o.nobig = false; S.t += 2;
-    if (!solo.over) startTurn(p, true);
-  }
-}
-function practice(){
-  if (!solo) return row(btn('Practice against the bot', startSolo));
-  if (solo.over) return row(el('h3','',solo.over), btn('Play again', startSolo), btn('Close', () => { solo = null; return show(); }));
-  return arena(solo, 'bot', 'Bot');
+const SETS = ['Software','Electrical','CAD','FAB','Business'], LEVEL = {1:'Rookie',2:'Varsity',3:'Championship'};
+const inSet = n => pub().filter(c => (c.subteam || '').split(' ')[0] === n);
+function soloPanel(g){
+  const deck = panel('Starter decks', el('p','','Borrow a subteam deck, no cards needed. It replaces your current deck.'),
+    row(...SETS.map(n => btn(n, async () => { await q(db.rpc('use_starter',{sub:n})); picks = null; await show(); $('msg').append(el('span','',`${n} deck ready`)); }))));
+  const levels = panel('Solo battles', el('p','','First win each day on each level earns pack hourglasses.'),
+    row(...[1,2,3].map(lv => btn(`${LEVEL[lv]} (+${lv}${me.solo_won.includes(lv) ? ', claimed' : ''})`, rpc('solo_start',{lv}), !me.deck_cards.length))),
+    ...(me.deck_cards.length ? [] : [el('p','','Pick a starter deck or save your own deck first.')]));
+  const game = !g || (g.status === 'done' && !g.winner) ? []
+    : g.status === 'done' ? [el('h3','', g.winner === me.id ? 'You won!' : 'The bot won.')]
+    : [arena(g, '00000000-0000-0000-0000-000000000000', 'Bot')];
+  const box = el('div',''); box.append(...game); return [deck, levels, ...(game.length ? [box] : [])];
 }
 // drag the box to move it, drag its gold corner to resize; the result is always 2:3
 async function cropper(blob, save){
@@ -519,7 +471,7 @@ function deckBuilder(have){
     row(...[...new Set(own.map(o => o.card_id))].filter(id => !card(id).secret).map(id => chip(id, short(card(id).name))))];
 }
 async function battle(){
-  const list = await q(db.rpc('my_battles')), all = await q(db.rpc('members'));
+  const list = await q(db.rpc('my_battles')), all = await q(db.rpc('members')), solo = await q(db.rpc('my_solo'));
   picks ||= [...(me.deck_cards || []), ...(me.deck_items || [])];
   const have = await q(db.from('trainers').select('kind,qty'));
   const who = el('select',''), last = document.querySelector('#view select')?.value; who.append(...all.filter(m => m.id !== me.id).map(m => new Option(m.name, m.id))); if (last) who.value = last;
@@ -534,7 +486,7 @@ async function battle(){
     else box.append(arena(g, foe, name));
     return box;
   });
-  return [el('h2','','Battle'), practice(), row(who, btn('Challenge', () => rpc('challenge',{pid:who.value})(), !who.value)), ...(games.length ? games : [row(panel('No battles yet', el('p','','Save a 5-card deck below, pick a player and press Challenge.')))]),
+  return [el('h2','','Battle'), ...soloPanel(solo), el('h3','','Battle a player'), row(who, btn('Challenge', () => rpc('challenge',{pid:who.value})(), !who.value)), ...(games.length ? games : [row(panel('No battles yet', el('p','','Pick a starter or save a 20-card deck, pick a player and press Challenge.')))]),
     ...deckBuilder(have)];
 }
 setInterval(() => { if (me && tab === 'battle' && !document.hidden && document.activeElement?.tagName !== 'SELECT') show(); }, 8000);
@@ -598,14 +550,18 @@ function info(){
     kind, msg, el('p','','Photo (optional). Only send photos you have permission to share.'), file, row(send), status)];
 }
 async function admin(){
-  const list = await q(db.rpc('admin_requests')), all = await q(db.rpc('admin_cards'));
+  const list = await q(db.rpc('admin_requests')), all = await q(db.rpc('admin_cards')), st = await q(db.rpc('admin_stats'));
   const pick = el('select',''); pick.setAttribute('aria-label','Card to photograph'); pick.append(...all.map(c => new Option(c.name, c.id)));
   const crop = blob => { const id = +pick.value; return cropper(blob, async out => {
     const path = `${id}_${Date.now()}.${out.type.split('/')[1]}`; await q(db.storage.from('cards').upload(path, out));
     await q(db.rpc('admin_cards',{card:id, url:db.storage.from('cards').getPublicUrl(path).data.publicUrl})); }); };
   const file = el('input',''); file.type = 'file'; file.accept = 'image/*'; file.setAttribute('aria-label','Photo to crop');
   file.onchange = () => { if (file.files[0]) crop(file.files[0]); file.value = ''; };
-  return [el('h2','','Card photos'), panel('Pick a card, then a photo', pick, file), el('h2','','Player requests'), ...(list.length ? [] : [el('p','','No open requests.')]), ...list.map(r => {
+  const week = new Date(Date.parse(st.today) - 6*24*H).toISOString().slice(0,10);
+  const stats = panel(`${st.players.length} players`, el('p','',`${st.players.filter(p => p.day === st.today).length} active today, ${st.players.filter(p => p.day >= week).length} in the last 7 days. Signature cards owned: ${st.signatures}.`),
+    ...st.players.map(p => el('p','',`${p.name}: ${plural(p.packs,'pack')}, ${plural(p.cards,'different card')}, last seen ${p.day || 'never'}`)),
+    el('h3','',`Cards nobody owns (${st.unowned.length})`), el('p','',st.unowned.join(', ') || 'None'));
+  return [el('h2','','Stats'), stats, el('h2','','Card photos'), panel('Pick a card, then a photo', pick, file), el('h2','','Player requests'), ...(list.length ? [] : [el('p','','No open requests.')]), ...list.map(r => {
     const p = panel(`${r.kind} from ${r.name}`, el('p','',r.message), el('small','',new Date(r.created_at).toLocaleString()));
     p.append(row(...(r.photo_path ? [btn('View photo', async () => { const {signedUrl} = await q(db.storage.from('requests').createSignedUrl(r.photo_path, 300));
       const img = el('img',''); img.src = signedUrl; img.alt = 'Request photo'; img.style.maxWidth = '100%';
